@@ -210,6 +210,10 @@ export function ProjectModal({
         return true;
       })
     : [];
+  const hasVideoMedia = mediaItems.some((item) => item.type === "video");
+  const displayLinks = hasVideoMedia
+    ? safeLinks.filter((link) => link.kind !== "video")
+    : safeLinks;
 
   const ownershipLabel =
     project?.ownership === "solo"
@@ -493,13 +497,13 @@ export function ProjectModal({
                   </section>
                 )}
 
-                {safeLinks.length > 0 && (
+                {displayLinks.length > 0 && (
                   <section className="space-y-3 border-t border-border pt-5">
                     <h3 className="font-mono text-xs uppercase tracking-widest text-muted">
                       Links
                     </h3>
                     <div className="flex flex-wrap gap-3">
-                      {safeLinks.map((link, idx) => (
+                      {displayLinks.map((link, idx) => (
                         <a
                           key={`modal-link-${link.kind}-${idx}`}
                           href={link.href}

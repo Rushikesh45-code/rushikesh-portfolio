@@ -154,14 +154,14 @@ export default async function HomePage() {
                 aria-labelledby="technologies-heading"
                 className="space-y-6"
               >
-                <div className="flex items-baseline justify-between border-b border-border pb-3">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border pb-3">
                   <h2
                     id="technologies-heading"
-                    className="font-heading text-3xl font-bold uppercase tracking-wide text-text"
+                    className="min-w-0 font-heading text-3xl font-bold uppercase tracking-wide text-text"
                   >
                     Technologies
                   </h2>
-                  <span className="font-mono text-xs uppercase tracking-widest text-muted">
+                  <span className="min-w-0 font-mono text-xs uppercase tracking-widest text-muted">
                     Stack &amp; Foundations
                   </span>
                 </div>

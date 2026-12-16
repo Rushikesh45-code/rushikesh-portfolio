@@ -48,7 +48,7 @@ export function VideoEmbed({
       : buildDefaultWatchHref(provider, id);
 
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+    <div className="space-y-2.5">
       <div className="aspect-video w-full overflow-hidden rounded-md border border-border bg-bg">
         {isLoaded ? (
           <iframe
@@ -89,15 +89,13 @@ export function VideoEmbed({
         )}
       </div>
 
-      <div className="flex flex-col gap-1.5 rounded-md border border-border bg-bg px-3.5 py-3 sm:w-44">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
-          Fallback link
-        </span>
+      <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+        <span>Having trouble with the player?</span>
         <a
           href={resolvedFallbackHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-mono text-xs text-gold underline underline-offset-4 hover:text-text"
+          className="text-gold underline underline-offset-4 hover:text-text"
         >
           Watch video demo
         </a>
