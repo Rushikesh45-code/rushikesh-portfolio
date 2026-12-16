@@ -40,3 +40,33 @@ html {
   outline: 2px solid var(--color-gold);
   outline-offset: 3px;
 }
+
+/* Scoped to ProjectModal's scrollable body; leaves the main page scrollbar unchanged. */
+.modal-scrollbar {
+  color-scheme: dark;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .modal-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #555555 var(--color-surface);
+  }
+}
+
+.modal-scrollbar::-webkit-scrollbar {
+  width: 7px;
+}
+
+.modal-scrollbar::-webkit-scrollbar-track {
+  background: var(--color-surface);
+}
+
+.modal-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #555555;
+  border-radius: 9999px;
+  border: 1px solid var(--color-surface);
+}
+
+.modal-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #6e6e6e;
+}

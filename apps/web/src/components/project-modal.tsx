@@ -267,7 +267,7 @@ export function ProjectModal({
             }}
             className="relative flex max-h-[88svh] w-full max-w-3xl flex-col overflow-hidden rounded-md border border-border border-t-2 border-t-accent bg-surface text-text shadow-2xl"
           >
-            <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-7">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-7">
               <div className="min-w-0 space-y-1.5">
                 <h2
                   id={titleId}
@@ -317,7 +317,7 @@ export function ProjectModal({
               </button>
             </div>
 
-            <div className="overflow-y-auto px-5 py-6 sm:px-7">
+            <div className="modal-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7">
               <div className="space-y-7">
                 {project.contribution && (
                   <section
