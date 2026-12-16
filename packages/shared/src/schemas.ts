@@ -27,11 +27,12 @@ export const ProjectSchema = z.object({
   slug: z.string().min(1),
   title: z.string().min(1),
   summary: z.string().min(1),
-  role: z.string().min(1),
-  period: z.string().min(1),
+  role: z.string().min(1).optional(),
+  period: z.string().min(1).optional(),
   tags: z.array(z.string().min(1)),
+  technologyIds: z.array(z.string().min(1)).optional(),
   highlights: z.array(z.string().min(1)),
-  links: z.array(ProjectLinkSchema),
+  links: z.array(ProjectLinkSchema).optional(),
   featured: z.boolean(),
 });
 
@@ -39,36 +40,57 @@ export const ProjectsFileSchema = z.object({
   projects: z.array(ProjectSchema),
 });
 
-export const ExperienceItemSchema = z.object({
+export const TechnologyCategorySchema = z.enum([
+  "languages",
+  "backend",
+  "databases",
+  "tools",
+  "foundations",
+]);
+
+// Intentionally omits proficiency levels or percentages.
+export const TechnologySchema = z.object({
   id: z.string().min(1),
-  organization: z.string().min(1),
-  role: z.string().min(1),
-  period: z.string().min(1),
-  location: z.string().min(1),
-  summary: z.string().min(1),
-  highlights: z.array(z.string().min(1)),
+  name: z.string().min(1),
+  category: TechnologyCategorySchema,
+  note: z.string().min(1).optional(),
 });
 
-export const ExperienceFileSchema = z.object({
-  experience: z.array(ExperienceItemSchema),
+export const TechnologiesFileSchema = z.object({
+  technologies: z.array(TechnologySchema),
 });
 
-// Intentionally contains only skill categories and item labels (no proficiency percentages).
-export const SkillGroupSchema = z.object({
+export const CertificateSchema = z.object({
   id: z.string().min(1),
-  category: z.string().min(1),
-  items: z.array(z.string().min(1)),
+  title: z.string().min(1),
+  issuer: z.string().min(1),
+  issuedDate: z.string().min(1),
+  description: z.string().min(1).optional(),
+  fileUrl: z.string().min(1).optional(),
 });
 
-export const SkillsFileSchema = z.object({
-  skillGroups: z.array(SkillGroupSchema),
+export const CertificatesFileSchema = z.object({
+  certificates: z.array(CertificateSchema),
+});
+
+export const EducationEntrySchema = z.object({
+  id: z.string().min(1),
+  institution: z.string().min(1),
+  degree: z.string().min(1),
+  expectedYear: z.string().min(1),
+  notes: z.string().min(1).optional(),
+});
+
+export const EducationFileSchema = z.object({
+  education: z.array(EducationEntrySchema),
 });
 
 export const PortfolioContentSchema = z.object({
   site: SiteConfigSchema,
   projects: z.array(ProjectSchema),
-  experience: z.array(ExperienceItemSchema),
-  skillGroups: z.array(SkillGroupSchema),
+  technologies: z.array(TechnologySchema),
+  certificates: z.array(CertificateSchema),
+  education: z.array(EducationEntrySchema),
 });
 
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
@@ -76,10 +98,13 @@ export type SiteConfig = z.infer<typeof SiteConfigSchema>;
 export type ProjectLink = z.infer<typeof ProjectLinkSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectsFile = z.infer<typeof ProjectsFileSchema>;
-export type ExperienceItem = z.infer<typeof ExperienceItemSchema>;
-export type ExperienceFile = z.infer<typeof ExperienceFileSchema>;
-export type SkillGroup = z.infer<typeof SkillGroupSchema>;
-export type SkillsFile = z.infer<typeof SkillsFileSchema>;
+export type TechnologyCategory = z.infer<typeof TechnologyCategorySchema>;
+export type Technology = z.infer<typeof TechnologySchema>;
+export type TechnologiesFile = z.infer<typeof TechnologiesFileSchema>;
+export type Certificate = z.infer<typeof CertificateSchema>;
+export type CertificatesFile = z.infer<typeof CertificatesFileSchema>;
+export type EducationEntry = z.infer<typeof EducationEntrySchema>;
+export type EducationFile = z.infer<typeof EducationFileSchema>;
 export type PortfolioContent = z.infer<typeof PortfolioContentSchema>;
 
 export function isTodoPlaceholder(value: string): boolean {

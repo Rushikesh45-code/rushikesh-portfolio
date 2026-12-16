@@ -5,9 +5,10 @@
       "slug": "todo-project-1",
       "title": "TODO: add project title",
       "summary": "TODO: add concise project summary.",
-      "role": "TODO: add role",
-      "period": "TODO: add timeframe",
+      "role": "TODO: add optional role",
+      "period": "TODO: add optional timeframe",
       "tags": ["TODO: add stack tag"],
+      "technologyIds": ["todo-tech-1"],
       "highlights": ["TODO: add verified technical highlight"],
       "links": [
         {

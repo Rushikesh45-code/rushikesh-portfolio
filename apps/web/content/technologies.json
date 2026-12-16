@@ -1,0 +1,30 @@
+{
+  "technologies": [
+    {
+      "id": "todo-tech-1",
+      "name": "TODO: add language",
+      "category": "languages",
+      "note": "TODO: add optional context note"
+    },
+    {
+      "id": "todo-tech-2",
+      "name": "TODO: add backend technology",
+      "category": "backend"
+    },
+    {
+      "id": "todo-tech-3",
+      "name": "TODO: add database",
+      "category": "databases"
+    },
+    {
+      "id": "todo-tech-4",
+      "name": "TODO: add tool",
+      "category": "tools"
+    },
+    {
+      "id": "todo-tech-5",
+      "name": "TODO: add CS foundation",
+      "category": "foundations"
+    }
+  ]
+}

@@ -1,9 +1,29 @@
-import { isTodoPlaceholder } from "@portfolio/shared";
+import {
+  isTodoPlaceholder,
+  type Technology,
+  type TechnologyCategory,
+} from "@portfolio/shared";
 import { Reveal } from "@/components/reveal";
 import { getPortfolioSnapshot } from "@/lib/content";
 
 // Public pages use ISR and degrade gracefully to the last good validated snapshot.
 export const revalidate = 60;
+
+const CATEGORY_LABELS: Record<TechnologyCategory, string> = {
+  languages: "Languages",
+  backend: "Backend",
+  databases: "Databases",
+  tools: "Tools",
+  foundations: "Foundations",
+};
+
+const CATEGORY_ORDER: TechnologyCategory[] = [
+  "languages",
+  "backend",
+  "databases",
+  "tools",
+  "foundations",
+];
 
 function isSafeExternalOrLocalHref(href: string): boolean {
   const trimmed = href.trim();
@@ -29,7 +49,17 @@ function PlaceholderBadge() {
 
 export default async function HomePage() {
   const { content, meta } = await getPortfolioSnapshot();
-  const { site, projects, experience, skillGroups } = content;
+  const { site, projects, technologies } = content;
+
+  const technologyById = new Map<string, Technology>(
+    technologies.map((tech) => [tech.id, tech]),
+  );
+
+  const groupedTechnologies = CATEGORY_ORDER.map((category) => ({
+    category,
+    label: CATEGORY_LABELS[category],
+    items: technologies.filter((tech) => tech.category === category),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <div className="min-h-screen bg-bg text-text">
@@ -54,20 +84,12 @@ export default async function HomePage() {
                 Projects
               </a>
             )}
-            {experience.length > 0 && (
+            {technologies.length > 0 && (
               <a
-                href="#experience"
+                href="#technologies"
                 className="font-mono text-xs uppercase tracking-widest text-muted transition-colors hover:text-text"
               >
-                Experience
-              </a>
-            )}
-            {skillGroups.length > 0 && (
-              <a
-                href="#skills"
-                className="font-mono text-xs uppercase tracking-widest text-muted transition-colors hover:text-text"
-              >
-                Skills
+                Technologies
               </a>
             )}
             <a
@@ -148,182 +170,150 @@ export default async function HomePage() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                {projects.map((project) => (
-                  <article
-                    key={project.id}
-                    className="flex flex-col justify-between rounded-md border border-border bg-surface p-6"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="font-heading text-2xl font-semibold uppercase tracking-wide text-text">
-                          {project.title}
-                        </h3>
-                        {isTodoPlaceholder(project.title) && <PlaceholderBadge />}
-                      </div>
+                {projects.map((project) => {
+                  const linkedTechnologies = (project.technologyIds ?? [])
+                    .map((id) => technologyById.get(id))
+                    .filter((tech): tech is Technology => tech !== undefined);
 
-                      <div className="flex flex-wrap gap-3 font-mono text-xs uppercase tracking-wider text-muted">
-                        <span>{project.role}</span>
-                        <span aria-hidden="true">/</span>
-                        <span>{project.period}</span>
-                      </div>
-
-                      <p className="text-sm leading-relaxed text-muted">
-                        {project.summary}
-                      </p>
-
-                      {project.highlights.length > 0 && (
-                        <ul className="list-disc space-y-1 pl-5 text-sm text-text/90">
-                          {project.highlights.map((highlight, idx) => (
-                            <li key={`${project.id}-highlight-${idx}`}>
-                              {highlight}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div className="mt-5 space-y-3 border-t border-border pt-4">
-                      {project.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {project.tags.map((tag, idx) => (
-                            <span
-                              key={`${project.id}-tag-${idx}`}
-                              className="rounded-sm border border-border bg-bg px-2 py-0.5 font-mono text-xs text-muted"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {project.links.length > 0 && (
-                        <div className="flex flex-wrap gap-3">
-                          {project.links.map((link, idx) =>
-                            isSafeExternalOrLocalHref(link.href) ? (
-                              <a
-                                key={`${project.id}-link-${idx}`}
-                                href={link.href}
-                                className="font-mono text-xs uppercase tracking-wider text-gold underline underline-offset-4 hover:text-text"
-                              >
-                                {link.label}
-                              </a>
-                            ) : (
-                              <span
-                                key={`${project.id}-link-${idx}`}
-                                className="font-mono text-xs text-muted"
-                              >
-                                {link.label} ({link.href})
-                              </span>
-                            ),
+                  return (
+                    <article
+                      key={project.id}
+                      className="flex flex-col justify-between rounded-md border border-border bg-surface p-6"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="font-heading text-2xl font-semibold uppercase tracking-wide text-text">
+                            {project.title}
+                          </h3>
+                          {isTodoPlaceholder(project.title) && (
+                            <PlaceholderBadge />
                           )}
                         </div>
-                      )}
-                    </div>
-                  </article>
-                ))}
+
+                        {(project.role || project.period) && (
+                          <div className="flex flex-wrap gap-3 font-mono text-xs uppercase tracking-wider text-muted">
+                            {project.role && <span>{project.role}</span>}
+                            {project.role && project.period && (
+                              <span aria-hidden="true">/</span>
+                            )}
+                            {project.period && <span>{project.period}</span>}
+                          </div>
+                        )}
+
+                        <p className="text-sm leading-relaxed text-muted">
+                          {project.summary}
+                        </p>
+
+                        {project.highlights.length > 0 && (
+                          <ul className="list-disc space-y-1 pl-5 text-sm text-text/90">
+                            {project.highlights.map((highlight, idx) => (
+                              <li key={`${project.id}-highlight-${idx}`}>
+                                {highlight}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      <div className="mt-5 space-y-3 border-t border-border pt-4">
+                        {(project.tags.length > 0 ||
+                          linkedTechnologies.length > 0) && (
+                          <div className="flex flex-wrap gap-2">
+                            {project.tags.map((tag, idx) => (
+                              <span
+                                key={`${project.id}-tag-${idx}`}
+                                className="rounded-sm border border-border bg-bg px-2 py-0.5 font-mono text-xs text-muted"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                            {linkedTechnologies.map((tech) => (
+                              <span
+                                key={`${project.id}-tech-${tech.id}`}
+                                className="rounded-sm border border-gold/30 bg-bg px-2 py-0.5 font-mono text-xs text-gold"
+                              >
+                                {tech.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {project.links && project.links.length > 0 && (
+                          <div className="flex flex-wrap gap-3">
+                            {project.links.map((link, idx) =>
+                              isSafeExternalOrLocalHref(link.href) ? (
+                                <a
+                                  key={`${project.id}-link-${idx}`}
+                                  href={link.href}
+                                  className="font-mono text-xs uppercase tracking-wider text-gold underline underline-offset-4 hover:text-text"
+                                >
+                                  {link.label}
+                                </a>
+                              ) : (
+                                <span
+                                  key={`${project.id}-link-${idx}`}
+                                  className="font-mono text-xs text-muted"
+                                >
+                                  {link.label} ({link.href})
+                                </span>
+                              ),
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           </Reveal>
         )}
 
-        {experience.length > 0 && (
+        {groupedTechnologies.length > 0 && (
           <Reveal delay={0.1}>
             <section
-              id="experience"
-              aria-labelledby="experience-heading"
+              id="technologies"
+              aria-labelledby="technologies-heading"
               className="space-y-6"
             >
               <div className="flex items-baseline justify-between border-b border-border pb-3">
                 <h2
-                  id="experience-heading"
+                  id="technologies-heading"
                   className="font-heading text-3xl font-bold uppercase tracking-wide text-text"
                 >
-                  Experience
+                  Technologies
                 </h2>
                 <span className="font-mono text-xs uppercase tracking-widest text-muted">
-                  Timeline
-                </span>
-              </div>
-
-              <div className="space-y-4">
-                {experience.map((item) => (
-                  <article
-                    key={item.id}
-                    className="rounded-md border border-border bg-surface p-6"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-heading text-2xl font-semibold uppercase tracking-wide text-text">
-                          {item.role}
-                        </h3>
-                        <p className="font-mono text-xs uppercase tracking-wider text-gold">
-                          {item.organization}
-                        </p>
-                      </div>
-                      <div className="text-right font-mono text-xs uppercase tracking-wider text-muted">
-                        <div>{item.period}</div>
-                        <div>{item.location}</div>
-                      </div>
-                    </div>
-
-                    <p className="mt-3 text-sm leading-relaxed text-muted">
-                      {item.summary}
-                    </p>
-
-                    {item.highlights.length > 0 && (
-                      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-text/90">
-                        {item.highlights.map((highlight, idx) => (
-                          <li key={`${item.id}-highlight-${idx}`}>
-                            {highlight}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </article>
-                ))}
-              </div>
-            </section>
-          </Reveal>
-        )}
-
-        {skillGroups.length > 0 && (
-          <Reveal delay={0.15}>
-            <section
-              id="skills"
-              aria-labelledby="skills-heading"
-              className="space-y-6"
-            >
-              <div className="flex items-baseline justify-between border-b border-border pb-3">
-                <h2
-                  id="skills-heading"
-                  className="font-heading text-3xl font-bold uppercase tracking-wide text-text"
-                >
-                  Capabilities
-                </h2>
-                <span className="font-mono text-xs uppercase tracking-widest text-muted">
-                  Tools &amp; Domains
+                  Stack &amp; Foundations
                 </span>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                {skillGroups.map((group) => (
+                {groupedTechnologies.map((group) => (
                   <div
-                    key={group.id}
+                    key={group.category}
                     className="rounded-md border border-border bg-surface p-6"
                   >
                     <h3 className="font-heading text-xl font-semibold uppercase tracking-wide text-text">
-                      {group.category}
+                      {group.label}
                     </h3>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {group.items.map((item, idx) => (
-                        <span
-                          key={`${group.id}-item-${idx}`}
-                          className="rounded-sm border border-border bg-bg px-2.5 py-1 font-mono text-xs text-text"
+                    <ul className="mt-3 space-y-2">
+                      {group.items.map((tech) => (
+                        <li
+                          key={tech.id}
+                          className="rounded-sm border border-border bg-bg px-3 py-2"
                         >
-                          {item}
-                        </span>
+                          <div className="font-mono text-xs text-text">
+                            {tech.name}
+                          </div>
+                          {tech.note && (
+                            <p className="mt-1 text-xs text-muted">
+                              {tech.note}
+                            </p>
+                          )}
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   </div>
                 ))}
               </div>
@@ -331,7 +321,7 @@ export default async function HomePage() {
           </Reveal>
         )}
 
-        <Reveal delay={0.2}>
+        <Reveal delay={0.15}>
           <section
             id="contact"
             aria-labelledby="contact-heading"

@@ -1,0 +1,11 @@
+{
+  "education": [
+    {
+      "id": "todo-education-1",
+      "institution": "TODO: add institution name",
+      "degree": "TODO: add degree or program",
+      "expectedYear": "TODO: add expected graduation year",
+      "notes": "TODO: add optional coursework or notes"
+    }
+  ]
+}

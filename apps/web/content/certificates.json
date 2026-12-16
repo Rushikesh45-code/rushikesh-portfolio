@@ -1,0 +1,12 @@
+{
+  "certificates": [
+    {
+      "id": "todo-certificate-1",
+      "title": "TODO: add certificate title",
+      "issuer": "TODO: add issuing organization",
+      "issuedDate": "TODO: add issued date",
+      "description": "TODO: add optional certificate description",
+      "fileUrl": "TODO: add optional certificate file URL"
+    }
+  ]
+}

@@ -1,16 +1,18 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
-  ExperienceFileSchema,
+  CertificatesFileSchema,
+  EducationFileSchema,
   PortfolioContentSchema,
   ProjectsFileSchema,
   SiteConfigSchema,
-  SkillsFileSchema,
-  type ExperienceItem,
+  TechnologiesFileSchema,
+  type Certificate,
+  type EducationEntry,
   type PortfolioContent,
   type Project,
   type SiteConfig,
-  type SkillGroup,
+  type Technology,
 } from "@portfolio/shared";
 import type { ZodType } from "zod";
 
@@ -39,8 +41,9 @@ const FALLBACK_PLACEHOLDER_CONTENT: PortfolioContent = {
     socials: [],
   },
   projects: [],
-  experience: [],
-  skillGroups: [],
+  technologies: [],
+  certificates: [],
+  education: [],
 };
 
 // In-memory cache of the most recent valid payload across ISR revalidations.
@@ -86,18 +89,26 @@ export async function getPortfolioSnapshot(): Promise<PortfolioSnapshot> {
   const loadedAt = new Date().toISOString();
 
   try {
-    const [site, projectsFile, experienceFile, skillsFile] = await Promise.all([
+    const [
+      site,
+      projectsFile,
+      technologiesFile,
+      certificatesFile,
+      educationFile,
+    ] = await Promise.all([
       readValidatedFile("site.json", SiteConfigSchema, contentDir),
       readValidatedFile("projects.json", ProjectsFileSchema, contentDir),
-      readValidatedFile("experience.json", ExperienceFileSchema, contentDir),
-      readValidatedFile("skills.json", SkillsFileSchema, contentDir),
+      readValidatedFile("technologies.json", TechnologiesFileSchema, contentDir),
+      readValidatedFile("certificates.json", CertificatesFileSchema, contentDir),
+      readValidatedFile("education.json", EducationFileSchema, contentDir),
     ]);
 
     const assembled = PortfolioContentSchema.parse({
       site,
       projects: projectsFile.projects,
-      experience: experienceFile.experience,
-      skillGroups: skillsFile.skillGroups,
+      technologies: technologiesFile.technologies,
+      certificates: certificatesFile.certificates,
+      education: educationFile.education,
     });
 
     lastGoodContent = assembled;
@@ -151,12 +162,17 @@ export async function getProjects(): Promise<Project[]> {
   return content.projects;
 }
 
-export async function getExperience(): Promise<ExperienceItem[]> {
+export async function getTechnologies(): Promise<Technology[]> {
   const content = await getPortfolioContent();
-  return content.experience;
+  return content.technologies;
 }
 
-export async function getSkillGroups(): Promise<SkillGroup[]> {
+export async function getCertificates(): Promise<Certificate[]> {
   const content = await getPortfolioContent();
-  return content.skillGroups;
+  return content.certificates;
+}
+
+export async function getEducation(): Promise<EducationEntry[]> {
+  const content = await getPortfolioContent();
+  return content.education;
 }
