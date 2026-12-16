@@ -1,0 +1,20 @@
+{
+  "name": "TODO: add full name",
+  "handle": "TODO: add handle",
+  "role": "TODO: add role title",
+  "tagline": "TODO: add short tagline",
+  "bio": "TODO: add short bio describing your focus and engineering work.",
+  "location": "TODO: add city, country",
+  "availability": "TODO: add availability status",
+  "email": "TODO: add contact email",
+  "socials": [
+    {
+      "label": "TODO: add GitHub profile label",
+      "href": "TODO: add GitHub URL"
+    },
+    {
+      "label": "TODO: add LinkedIn profile label",
+      "href": "TODO: add LinkedIn URL"
+    }
+  ]
+}

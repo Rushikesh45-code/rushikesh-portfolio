@@ -1,0 +1,9 @@
+{
+  "skillGroups": [
+    {
+      "id": "todo-skills-1",
+      "category": "TODO: add skill category",
+      "items": ["TODO: add skill or tool"]
+    }
+  ]
+}

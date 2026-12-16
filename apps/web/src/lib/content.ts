@@ -1,0 +1,162 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import {
+  ExperienceFileSchema,
+  PortfolioContentSchema,
+  ProjectsFileSchema,
+  SiteConfigSchema,
+  SkillsFileSchema,
+  type ExperienceItem,
+  type PortfolioContent,
+  type Project,
+  type SiteConfig,
+  type SkillGroup,
+} from "@portfolio/shared";
+import type { ZodType } from "zod";
+
+export type ContentSource = "json" | "last-good-cache" | "fallback-placeholder";
+
+export interface PortfolioSnapshot {
+  content: PortfolioContent;
+  meta: {
+    source: ContentSource;
+    stale: boolean;
+    loadedAt: string;
+  };
+}
+
+// Baseline schema-valid placeholder used only if no prior valid snapshot exists.
+const FALLBACK_PLACEHOLDER_CONTENT: PortfolioContent = {
+  site: {
+    name: "TODO: add full name",
+    handle: "TODO: add handle",
+    role: "TODO: add role title",
+    tagline: "TODO: add short tagline",
+    bio: "TODO: add short bio.",
+    location: "TODO: add location",
+    availability: "TODO: add availability",
+    email: "TODO: add contact email",
+    socials: [],
+  },
+  projects: [],
+  experience: [],
+  skillGroups: [],
+};
+
+// In-memory cache of the most recent valid payload across ISR revalidations.
+let lastGoodContent: PortfolioContent | null = null;
+
+function resolveContentDirectory(): string {
+  const configuredDir = process.env.PORTFOLIO_CONTENT_DIR?.trim();
+  if (configuredDir) {
+    return path.isAbsolute(configuredDir)
+      ? configuredDir
+      : path.resolve(process.cwd(), configuredDir);
+  }
+  return path.join(process.cwd(), "content");
+}
+
+async function readValidatedFile<T>(
+  fileName: string,
+  schema: ZodType<T>,
+  contentDir: string,
+): Promise<T> {
+  const filePath = path.join(contentDir, fileName);
+  const raw = await readFile(filePath, "utf-8");
+  const parsed: unknown = JSON.parse(raw);
+  const result = schema.safeParse(parsed);
+
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid content in ${fileName}: ${issues}`);
+  }
+
+  return result.data;
+}
+
+/**
+ * Single data-access entry point for portfolio content.
+ * Reads local JSON files, validates against shared Zod schemas,
+ * and falls back to the last good validated snapshot on any failure.
+ */
+export async function getPortfolioSnapshot(): Promise<PortfolioSnapshot> {
+  const contentDir = resolveContentDirectory();
+  const loadedAt = new Date().toISOString();
+
+  try {
+    const [site, projectsFile, experienceFile, skillsFile] = await Promise.all([
+      readValidatedFile("site.json", SiteConfigSchema, contentDir),
+      readValidatedFile("projects.json", ProjectsFileSchema, contentDir),
+      readValidatedFile("experience.json", ExperienceFileSchema, contentDir),
+      readValidatedFile("skills.json", SkillsFileSchema, contentDir),
+    ]);
+
+    const assembled = PortfolioContentSchema.parse({
+      site,
+      projects: projectsFile.projects,
+      experience: experienceFile.experience,
+      skillGroups: skillsFile.skillGroups,
+    });
+
+    lastGoodContent = assembled;
+
+    return {
+      content: assembled,
+      meta: {
+        source: "json",
+        stale: false,
+        loadedAt,
+      },
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.warn(`[content] Failed to load fresh JSON content: ${message}`);
+
+    if (lastGoodContent !== null) {
+      return {
+        content: lastGoodContent,
+        meta: {
+          source: "last-good-cache",
+          stale: true,
+          loadedAt,
+        },
+      };
+    }
+
+    return {
+      content: FALLBACK_PLACEHOLDER_CONTENT,
+      meta: {
+        source: "fallback-placeholder",
+        stale: true,
+        loadedAt,
+      },
+    };
+  }
+}
+
+export async function getPortfolioContent(): Promise<PortfolioContent> {
+  const snapshot = await getPortfolioSnapshot();
+  return snapshot.content;
+}
+
+export async function getSiteConfig(): Promise<SiteConfig> {
+  const content = await getPortfolioContent();
+  return content.site;
+}
+
+export async function getProjects(): Promise<Project[]> {
+  const content = await getPortfolioContent();
+  return content.projects;
+}
+
+export async function getExperience(): Promise<ExperienceItem[]> {
+  const content = await getPortfolioContent();
+  return content.experience;
+}
+
+export async function getSkillGroups(): Promise<SkillGroup[]> {
+  const content = await getPortfolioContent();
+  return content.skillGroups;
+}

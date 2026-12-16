@@ -1,0 +1,21 @@
+{
+  "projects": [
+    {
+      "id": "todo-project-1",
+      "slug": "todo-project-1",
+      "title": "TODO: add project title",
+      "summary": "TODO: add concise project summary.",
+      "role": "TODO: add role",
+      "period": "TODO: add timeframe",
+      "tags": ["TODO: add stack tag"],
+      "highlights": ["TODO: add verified technical highlight"],
+      "links": [
+        {
+          "label": "TODO: add repository or demo label",
+          "href": "TODO: add URL"
+        }
+      ],
+      "featured": true
+    }
+  ]
+}
