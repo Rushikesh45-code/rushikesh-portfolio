@@ -6,9 +6,9 @@
   "bio": "TODO: add short bio describing your focus and engineering work.",
   "about": {
     "paragraphs": [
-      "I'm pursuing a B.Tech in Computer Science at Smt. Indira Gandhi College of Engineering. I'm interested in backend development and systems-oriented engineering.",
-      "My current technical focus includes Python, JavaScript, Node.js, Express.js, MongoDB, and computer science fundamentals. I build projects to strengthen my understanding of programming, backend architecture, and how software systems work. SwiftSearch and Agrinex are part of that journey.",
-      "I'm still a student: still learning, experimenting, and working towards becoming a better backend engineer."
+      "I'm pursuing a **B.Tech in Computer Science** at Smt. Indira Gandhi College of Engineering. I'm interested in **backend development** and **systems-oriented engineering**.",
+      "My current technical focus includes **Python, JavaScript, Node.js, Express.js, MongoDB**, and **computer science fundamentals**. I build projects to strengthen my understanding of programming, **backend architecture**, and how software systems work. **SwiftSearch** and **Agrinex** are part of that journey.",
+      "I'm **still a student**: still learning, experimenting, and working towards becoming a better backend engineer."
     ]
   },
   "location": "TODO: add city, country",

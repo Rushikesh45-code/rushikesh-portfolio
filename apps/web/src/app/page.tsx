@@ -3,6 +3,7 @@ import {
   type Technology,
   type TechnologyCategory,
 } from "@portfolio/shared";
+import { HighlightedText } from "@/components/highlighted-text";
 import { Reveal } from "@/components/reveal";
 import { ScrollIndicator } from "@/components/scroll-indicator";
 import TechText from "@/components/tech-text";
@@ -147,7 +148,7 @@ export default async function HomePage() {
                   {site.about.paragraphs.map((paragraph, idx) => (
                     <div key={`about-p-${idx}`} className="space-y-2">
                       <p className="text-base leading-relaxed text-text/90 sm:text-lg">
-                        {paragraph}
+                        <HighlightedText text={paragraph} />
                       </p>
                     </div>
                   ))}
