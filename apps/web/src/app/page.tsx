@@ -1,9 +1,10 @@
 import {
+  isSafeExternalOrLocalHref,
   isTodoPlaceholder,
-  type Technology,
   type TechnologyCategory,
 } from "@portfolio/shared";
 import { HighlightedText } from "@/components/highlighted-text";
+import { ProjectsShowcase } from "@/components/projects-showcase";
 import { Reveal } from "@/components/reveal";
 import { ScrollIndicator } from "@/components/scroll-indicator";
 import TechText from "@/components/tech-text";
@@ -28,21 +29,10 @@ const CATEGORY_ORDER: TechnologyCategory[] = [
   "foundations",
 ];
 
-function isSafeExternalOrLocalHref(href: string): boolean {
-  const trimmed = href.trim();
-  if (!trimmed || isTodoPlaceholder(trimmed)) {
-    return false;
-  }
-  return (
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("mailto:") ||
-    trimmed.startsWith("/") ||
-    trimmed.startsWith("#")
-  );
-}
-
 function PlaceholderBadge() {
+  if (process.env.NODE_ENV === "production") {
+    return null;
+  }
   return (
     <span className="inline-flex items-center rounded-sm border border-gold/40 bg-gold/10 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-gold">
       TODO
@@ -52,10 +42,6 @@ function PlaceholderBadge() {
 
 export default async function HomePage() {
   const { site, projects, technologies } = await getPortfolioContent();
-
-  const technologyById = new Map<string, Technology>(
-    technologies.map((tech) => [tech.id, tech]),
-  );
 
   const groupedTechnologies = CATEGORY_ORDER.map((category) => ({
     category,
@@ -159,125 +145,7 @@ export default async function HomePage() {
         </section>
 
         <div className="mx-auto max-w-5xl space-y-16 px-6 py-16">
-          {projects.length > 0 && (
-            <Reveal delay={0.05}>
-              <section
-                id="projects"
-                aria-labelledby="projects-heading"
-                className="space-y-6"
-              >
-                <div className="flex items-baseline justify-between border-b border-border pb-3">
-                  <h2
-                    id="projects-heading"
-                    className="font-heading text-3xl font-bold uppercase tracking-wide text-text"
-                  >
-                    Projects
-                  </h2>
-                  <span className="font-mono text-xs uppercase tracking-widest text-muted">
-                    {projects.length}{" "}
-                    {projects.length === 1 ? "entry" : "entries"}
-                  </span>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  {projects.map((project) => {
-                    const linkedTechnologies = (project.technologyIds ?? [])
-                      .map((id) => technologyById.get(id))
-                      .filter((tech): tech is Technology => tech !== undefined);
-
-                    return (
-                      <article
-                        key={project.id}
-                        className="flex flex-col justify-between rounded-md border border-border bg-surface p-6"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <h3 className="font-heading text-2xl font-semibold uppercase tracking-wide text-text">
-                              {project.title}
-                            </h3>
-                            {isTodoPlaceholder(project.title) && (
-                              <PlaceholderBadge />
-                            )}
-                          </div>
-
-                          {(project.role || project.period) && (
-                            <div className="flex flex-wrap gap-3 font-mono text-xs uppercase tracking-wider text-muted">
-                              {project.role && <span>{project.role}</span>}
-                              {project.role && project.period && (
-                                <span aria-hidden="true">/</span>
-                              )}
-                              {project.period && <span>{project.period}</span>}
-                            </div>
-                          )}
-
-                          <p className="text-sm leading-relaxed text-muted">
-                            {project.summary}
-                          </p>
-
-                          {project.highlights.length > 0 && (
-                            <ul className="list-disc space-y-1 pl-5 text-sm text-text/90">
-                              {project.highlights.map((highlight, idx) => (
-                                <li key={`${project.id}-highlight-${idx}`}>
-                                  {highlight}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-
-                        <div className="mt-5 space-y-3 border-t border-border pt-4">
-                          {(project.tags.length > 0 ||
-                            linkedTechnologies.length > 0) && (
-                            <div className="flex flex-wrap gap-2">
-                              {project.tags.map((tag, idx) => (
-                                <span
-                                  key={`${project.id}-tag-${idx}`}
-                                  className="rounded-sm border border-border bg-bg px-2 py-0.5 font-mono text-xs text-muted"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                              {linkedTechnologies.map((tech) => (
-                                <span
-                                  key={`${project.id}-tech-${tech.id}`}
-                                  className="rounded-sm border border-gold/30 bg-bg px-2 py-0.5 font-mono text-xs text-gold"
-                                >
-                                  {tech.name}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-
-                          {project.links && project.links.length > 0 && (
-                            <div className="flex flex-wrap gap-3">
-                              {project.links.map((link, idx) =>
-                                isSafeExternalOrLocalHref(link.href) ? (
-                                  <a
-                                    key={`${project.id}-link-${idx}`}
-                                    href={link.href}
-                                    className="font-mono text-xs uppercase tracking-wider text-gold underline underline-offset-4 hover:text-text"
-                                  >
-                                    {link.label}
-                                  </a>
-                                ) : (
-                                  <span
-                                    key={`${project.id}-link-${idx}`}
-                                    className="font-mono text-xs text-muted"
-                                  >
-                                    {link.label} ({link.href})
-                                  </span>
-                                ),
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            </Reveal>
-          )}
+          <ProjectsShowcase projects={projects} />
 
           {groupedTechnologies.length > 0 && (
             <Reveal delay={0.1}>

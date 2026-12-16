@@ -1,22 +1,233 @@
 {
   "projects": [
     {
-      "id": "todo-project-1",
-      "slug": "todo-project-1",
-      "title": "TODO: add project title",
-      "summary": "TODO: add concise project summary.",
-      "role": "TODO: add optional role",
-      "period": "TODO: add optional timeframe",
-      "tags": ["TODO: add stack tag"],
-      "technologyIds": ["todo-tech-1"],
-      "highlights": ["TODO: add verified technical highlight"],
+      "id": "swiftsearch",
+      "slug": "swiftsearch",
+      "title": "SwiftSearch",
+      "summary": "A zero-dependency local full-text search engine built with only Python's standard library: custom tokenizer, in-memory inverted index and weighted relevance ranking.",
+      "role": "Author",
+      "ownership": "solo",
+      "featured": true,
+      "tags": ["Python", "Search", "CLI", "REST API"],
+      "description": [
+        "SwiftSearch indexes local documentation, code and text files into an in-memory inverted index and ranks results with a simple, explainable scoring formula. The index is saved to disk as JSON.",
+        "It comes with a command-line interface, a small REST API, and a browser command-palette demo page."
+      ],
+      "problem": [
+        "Common search solutions often bring heavy dependencies, a JVM daemon or native bindings. This project explores how far a search engine can go using only the Python standard library, so it runs anywhere Python is installed with no setup."
+      ],
+      "architecture": [
+        "Text is split by a custom tokenizer (built on unicodedata) and stored in an inverted index that keeps postings and document frequencies. A ranking module scores matches for each query.",
+        "The index is written to .swiftsearch/index.json through a temporary file and an atomic replace, and a reader validates it when loading.",
+        "A CLI (argparse: init, index, search, stats, serve) and a small HTTP server (GET /search, /stats, /health and the demo page) sit on top of the same core engine."
+      ],
+      "highlights": [
+        "Ranking score = title match x 5 + exact phrase match x 4 + content match x 2 + term frequency.",
+        "Index writes use a temporary file and os.replace so a crash does not leave a half-written index file.",
+        "Standard library only; the repository includes a document explaining the standard-library substitutions.",
+        "Automated tests (Python unittest) cover the tokenizer, index, search, persistence, CLI, API and document handling.",
+        "The demo page works like a command palette, with keyboard shortcuts for search and result navigation."
+      ],
+      "limits": [
+        "No fuzzy or typo-tolerant matching; tokens must match exactly after normalisation.",
+        "The demo server uses Python's http.server, which Python documents as not suitable for production.",
+        "Index writes do not call fsync.",
+        "The index lives in memory, so it is designed for local collections, not very large ones."
+      ],
+      "stack": [
+        "Python 3.14+",
+        "Python standard library",
+        "Inverted index",
+        "Custom tokenization",
+        "Weighted ranking",
+        "JSON persistence",
+        "argparse CLI",
+        "http.server REST API"
+      ],
       "links": [
         {
-          "label": "TODO: add repository or demo label",
-          "href": "TODO: add URL"
+          "kind": "repo",
+          "label": "GitHub repository",
+          "href": "https://github.com/Rushikesh45-code/swiftsearch"
+        },
+        {
+          "kind": "video",
+          "label": "Watch video demo",
+          "href": "https://youtu.be/ucjTYSVwFAU"
         }
       ],
-      "featured": true
+      "media": [
+        {
+          "type": "video",
+          "provider": "youtube",
+          "id": "ucjTYSVwFAU",
+          "title": "SwiftSearch video demo"
+        },
+        {
+          "type": "placeholder",
+          "caption": "Screenshot to be added"
+        }
+      ]
+    },
+    {
+      "id": "agrinex",
+      "slug": "agrinex",
+      "title": "Agrinex",
+      "summary": "An AI-powered, multilingual farming companion that helps farmers with decisions about soil, crop health, irrigation, harvesting and selling.",
+      "role": "Backend Developer",
+      "ownership": "team",
+      "featured": false,
+      "tags": ["FastAPI", "Python", "Supabase", "Gemini API", "Flutter", "React"],
+      "description": [
+        "Agrinex brings soil, crop, irrigation, harvest and selling decisions into one mobile-first app. It uses each farm's own soil, crop, weather and location data, and the interface is available in English, Hindi and Marathi.",
+        "This is a team project. The repository lists three authors, and I am one of them."
+      ],
+      "problem": [
+        "Farmers make many high-stakes decisions each season, often on guesswork, and many tools are English-only and too complex for low-literacy users."
+      ],
+      "architecture": [
+        "A Flutter mobile app and a React/TypeScript web frontend talk to a FastAPI backend with Pydantic models. PostgreSQL and storage are provided by Supabase, with email-OTP sign-in through Supabase Auth.",
+        "Google Gemini is used for AI features such as soil report reading, crop disease and harvest analysis from photos, and the farm assistant."
+      ],
+      "contribution": {
+        "summary": "Built the backend for the application."
+      },
+      "features": [
+        "AI soil report analysis",
+        "Smart irrigation with water stress score and irrigation schedule",
+        "Crop health scanner from leaf photos",
+        "Crop planning and sowing suggestions",
+        "Disease alert network for nearby outbreaks",
+        "Harvest readiness estimates from photos",
+        "Storage and warehouse finder",
+        "Smart selling with mandi comparison and price forecast",
+        "Resource marketplace for labour and equipment",
+        "Farm finance tracking with CSV export",
+        "Community Q&A and learning content",
+        "Reminders and an AI farm assistant on every screen",
+        "English, Hindi and Marathi interface"
+      ],
+      "stack": [
+        "FastAPI",
+        "Python",
+        "Pydantic",
+        "PostgreSQL",
+        "Supabase",
+        "Google Gemini API",
+        "React",
+        "TypeScript",
+        "Flutter"
+      ],
+      "links": [
+        {
+          "kind": "repo",
+          "label": "GitHub repository",
+          "href": "https://github.com/dishamohitedev/Agrinex"
+        },
+        {
+          "kind": "video",
+          "label": "Watch video demo",
+          "href": "https://drive.google.com/file/d/1jaoQJ1cN5_sZD8ceLOuJ5B7b3lTg8yc1/view"
+        },
+        {
+          "kind": "docs",
+          "label": "API documentation",
+          "href": "https://agrinex-coral.vercel.app/docs"
+        }
+      ],
+      "media": [
+        {
+          "type": "video",
+          "provider": "drive",
+          "id": "1jaoQJ1cN5_sZD8ceLOuJ5B7b3lTg8yc1",
+          "title": "Agrinex video demo"
+        }
+      ]
+    },
+    {
+      "id": "file-org",
+      "slug": "file-org",
+      "title": "File-Org",
+      "summary": "A lightweight Python command-line tool that sorts the files in a folder into subfolders by file type.",
+      "role": "Author",
+      "ownership": "solo",
+      "featured": false,
+      "tags": ["Python", "CLI"],
+      "description": [
+        "File-Org takes a folder path, shows what it is about to do, asks for confirmation, then moves each file into a category folder such as Images, Documents or Videos. Existing subfolders are left alone."
+      ],
+      "problem": [
+        "Folders like Downloads fill up with mixed file types and become hard to browse."
+      ],
+      "architecture": [
+        "A single script, main.py. It maps each file extension to a category name, creates the category folder if needed, and moves the file with shutil. If a file with the same name already exists in the target, it adds a numeric suffix instead of overwriting."
+      ],
+      "highlights": [
+        "Asks for a yes/no confirmation before changing anything.",
+        "Renames duplicates with a numeric suffix so nothing is overwritten.",
+        "Prints a summary of the files moved and folders created."
+      ],
+      "contribution": {
+        "summary": "AI-assisted development; the idea and feature direction are mine, and I reviewed and fixed issues."
+      },
+      "stack": [
+        "Python",
+        "Python standard library",
+        "Filesystem operations"
+      ],
+      "links": [
+        {
+          "kind": "repo",
+          "label": "GitHub repository",
+          "href": "https://github.com/Rushikesh45-code/File-Org"
+        }
+      ]
+    },
+    {
+      "id": "personal-finance-tracker",
+      "slug": "personal-finance-tracker",
+      "title": "Personal Finance Tracker",
+      "summary": "A Python desktop app for tracking income and expenses, with charts and AI-generated financial advice from the Google Gemini API.",
+      "role": "Contributor",
+      "ownership": "team",
+      "featured": false,
+      "tags": ["Python", "Tkinter", "Matplotlib", "Gemini API"],
+      "description": [
+        "A Tkinter desktop application with four tabs: Dashboard, Transactions, Charts and AI Advisor. Transactions are stored locally in a JSON file, and the AI Advisor sends the user's spending summary to the Gemini API to get written advice.",
+        "This is a team project. The repository is owned by another author."
+      ],
+      "problem": [
+        "Keeping track of daily spending and understanding what to do about it usually takes manual work. This app collects transactions in one place and turns them into charts and plain-language suggestions."
+      ],
+      "architecture": [
+        "The app is one Python file (main.py) with helper functions for loading, saving and summarising data, a FinanceApp window built with Tkinter and ttk, and Matplotlib charts embedded in the window.",
+        "Data is stored locally in a JSON file. The AI call is a request to the Gemini REST API that runs in a background thread so the window stays responsive."
+      ],
+      "contribution": {
+        "summary": "I contributed to the AI integration and testing."
+      },
+      "features": [
+        "Dashboard with income, expense and savings summaries",
+        "Add, delete and filter transactions by type and category",
+        "Matplotlib charts for spending and monthly income versus expenses",
+        "AI advisor powered by the Google Gemini API",
+        "Local JSON storage with no login"
+      ],
+      "stack": [
+        "Python",
+        "Tkinter",
+        "Matplotlib",
+        "requests",
+        "Google Gemini API",
+        "JSON storage"
+      ],
+      "links": [
+        {
+          "kind": "repo",
+          "label": "GitHub repository",
+          "href": "https://github.com/atharavamoltambe/Personal-finance-tracker"
+        }
+      ]
     }
   ]
 }

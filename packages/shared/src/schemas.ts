@@ -22,10 +22,38 @@ export const SiteConfigSchema = z.object({
   socials: z.array(SocialLinkSchema),
 });
 
+export const ProjectLinkKindSchema = z.enum(["repo", "video", "live", "docs"]);
+
 export const ProjectLinkSchema = z.object({
+  kind: ProjectLinkKindSchema,
   label: z.string().min(1),
   href: z.string().min(1),
 });
+
+export const ProjectOwnershipSchema = z.enum(["solo", "team"]);
+
+export const ProjectContributionSchema = z.object({
+  summary: z.string().min(1),
+  modules: z.array(z.string().min(1)).optional(),
+});
+
+export const ProjectMediaSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("image"),
+    src: z.string().min(1),
+    alt: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal("video"),
+    provider: z.enum(["youtube", "drive"]),
+    id: z.string().min(1),
+    title: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal("placeholder"),
+    caption: z.string().min(1),
+  }),
+]);
 
 export const ProjectSchema = z.object({
   id: z.string().min(1),
@@ -34,9 +62,18 @@ export const ProjectSchema = z.object({
   summary: z.string().min(1),
   role: z.string().min(1).optional(),
   period: z.string().min(1).optional(),
+  ownership: ProjectOwnershipSchema.optional(),
   tags: z.array(z.string().min(1)),
   technologyIds: z.array(z.string().min(1)).optional(),
-  highlights: z.array(z.string().min(1)),
+  description: z.array(z.string().min(1)).optional(),
+  problem: z.array(z.string().min(1)).optional(),
+  architecture: z.array(z.string().min(1)).optional(),
+  contribution: ProjectContributionSchema.optional(),
+  features: z.array(z.string().min(1)).optional(),
+  highlights: z.array(z.string().min(1)).optional(),
+  limits: z.array(z.string().min(1)).optional(),
+  stack: z.array(z.string().min(1)).optional(),
+  media: z.array(ProjectMediaSchema).optional(),
   links: z.array(ProjectLinkSchema).optional(),
   featured: z.boolean(),
 });
@@ -101,7 +138,11 @@ export const PortfolioContentSchema = z.object({
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
 export type AboutSection = z.infer<typeof AboutSectionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
+export type ProjectLinkKind = z.infer<typeof ProjectLinkKindSchema>;
 export type ProjectLink = z.infer<typeof ProjectLinkSchema>;
+export type ProjectOwnership = z.infer<typeof ProjectOwnershipSchema>;
+export type ProjectContribution = z.infer<typeof ProjectContributionSchema>;
+export type ProjectMedia = z.infer<typeof ProjectMediaSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectsFile = z.infer<typeof ProjectsFileSchema>;
 export type TechnologyCategory = z.infer<typeof TechnologyCategorySchema>;
@@ -115,4 +156,18 @@ export type PortfolioContent = z.infer<typeof PortfolioContentSchema>;
 
 export function isTodoPlaceholder(value: string): boolean {
   return value.trim().toUpperCase().startsWith("TODO:");
+}
+
+export function isSafeExternalOrLocalHref(href: string): boolean {
+  const trimmed = href.trim();
+  if (!trimmed || isTodoPlaceholder(trimmed)) {
+    return false;
+  }
+  return (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("mailto:") ||
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("#")
+  );
 }
