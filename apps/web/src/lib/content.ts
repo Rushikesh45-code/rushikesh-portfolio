@@ -35,6 +35,11 @@ const FALLBACK_PLACEHOLDER_CONTENT: PortfolioContent = {
     role: "TODO: add role title",
     tagline: "TODO: add short tagline",
     bio: "TODO: add short bio.",
+    about: {
+      paragraphs: [
+        "TODO: add About Me text: CS background, backend and systems interests, engineering journey",
+      ],
+    },
     location: "TODO: add location",
     availability: "TODO: add availability",
     email: "TODO: add contact email",

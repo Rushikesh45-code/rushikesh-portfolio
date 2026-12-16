@@ -26,8 +26,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Portfolio Shell | Phase A",
-  description: "Static-first portfolio web shell backed by validated local JSON.",
+  title: "Rushikesh Shedage | Aspiring Backend Engineer",
+  description: "Portfolio of Rushikesh Shedage, Aspiring Backend Engineer.",
 };
 
 interface RootLayoutProps {

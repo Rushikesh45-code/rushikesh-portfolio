@@ -5,12 +5,17 @@ export const SocialLinkSchema = z.object({
   href: z.string().min(1),
 });
 
+export const AboutSectionSchema = z.object({
+  paragraphs: z.array(z.string().min(1)),
+});
+
 export const SiteConfigSchema = z.object({
   name: z.string().min(1),
   handle: z.string().min(1),
   role: z.string().min(1),
   tagline: z.string().min(1),
   bio: z.string().min(1),
+  about: AboutSectionSchema,
   location: z.string().min(1),
   availability: z.string().min(1),
   email: z.string().min(1),
@@ -94,6 +99,7 @@ export const PortfolioContentSchema = z.object({
 });
 
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
+export type AboutSection = z.infer<typeof AboutSectionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
 export type ProjectLink = z.infer<typeof ProjectLinkSchema>;
 export type Project = z.infer<typeof ProjectSchema>;

@@ -1,4 +1,5 @@
 export {
+  AboutSectionSchema,
   CertificateSchema,
   CertificatesFileSchema,
   EducationEntrySchema,
@@ -16,6 +17,7 @@ export {
 } from "./schemas";
 
 export type {
+  AboutSection,
   Certificate,
   CertificatesFile,
   EducationEntry,
