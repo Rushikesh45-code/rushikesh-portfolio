@@ -1,7 +1,7 @@
 /* OptionWheel from React Bits (reactbits.dev), TypeScript + Tailwind variant. */
 'use client';
 
-import { useRef, useState, useCallback, useEffect, type CSSProperties } from 'react';
+import { useRef, useState, useCallback, useEffect, useLayoutEffect, type CSSProperties } from 'react';
 
 type Side = 'left' | 'right';
 
@@ -10,6 +10,7 @@ export interface OptionWheelProps {
   defaultSelected?: number;
   selected?: number;
   onChange?: (index: number, item: string) => void;
+  onSelect?: (index: number, item: string) => void;
   ariaLabel?: string;
   textColor?: string;
   activeColor?: string;
@@ -67,6 +68,7 @@ const OptionWheel = ({
   defaultSelected = 3,
   selected,
   onChange,
+  onSelect,
   ariaLabel = 'Option wheel',
   textColor = '#a6a6a6',
   activeColor = '#ffffff',
@@ -94,6 +96,7 @@ const OptionWheel = ({
   const lastRef = useRef(0);
   const cfgRef = useRef<WheelConfig>({} as WheelConfig);
   const onChangeRef = useRef(onChange);
+  const onSelectRef = useRef(onSelect);
   const selectedRef = useRef(defaultSelected);
   const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragRef = useRef<{ y: number; start: number; id: number } | null>(null);
@@ -107,6 +110,7 @@ const OptionWheel = ({
   const remPx = typeof window !== 'undefined' ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 : 16;
 
   onChangeRef.current = onChange;
+  onSelectRef.current = onSelect;
   cfgRef.current = {
     count: items.length,
     items,
@@ -127,20 +131,8 @@ const OptionWheel = ({
   // Single rAF loop that eases the wheel position toward its target with
   // frame-rate independent exponential smoothing, then lays every option out
   // along the curve based on its distance from the current position.
-  const runFrame = useCallback((now: number) => {
-    const dt = Math.min((now - lastRef.current) / 1000, 0.05);
-    lastRef.current = now;
+  const layoutItems = useCallback((next: number) => {
     const cfg = cfgRef.current;
-    const tau = Math.max(cfg.smoothing, 1) / 1000;
-    const k = 1 - Math.exp(-dt / tau);
-
-    const target = targetRef.current;
-    const cur = posRef.current;
-    let next = cur + (target - cur) * k;
-    const settled = Math.abs(target - next) < 0.001;
-    if (settled) next = target;
-    posRef.current = next;
-
     const els = itemRefs.current;
     const n = cfg.count;
     const mirror = cfg.side === 'right' ? -1 : 1;
@@ -171,9 +163,34 @@ const OptionWheel = ({
       el.style.filter = cfg.blur > 0 ? `blur(${(dist * cfg.blur).toFixed(2)}px)` : 'none';
       el.style.setProperty('--ow-p', Math.max(0, 1 - Math.min(dist, 1)).toFixed(4));
     }
-
-    rafRef.current = settled ? null : requestAnimationFrame(runFrame);
   }, []);
+
+  const runFrame = useCallback(
+    (now: number) => {
+      const dt = Math.min((now - lastRef.current) / 1000, 0.05);
+      lastRef.current = now;
+      const cfg = cfgRef.current;
+      const tau = Math.max(cfg.smoothing, 1) / 1000;
+      const k = 1 - Math.exp(-dt / tau);
+
+      const target = targetRef.current;
+      const cur = posRef.current;
+      let next = cur + (target - cur) * k;
+      const settled = Math.abs(target - next) < 0.001;
+      if (settled) next = target;
+      posRef.current = next;
+
+      layoutItems(next);
+
+      rafRef.current = settled ? null : requestAnimationFrame(runFrame);
+    },
+    [layoutItems]
+  );
+
+  // Position items synchronously on mount so there is no initial flash or spin.
+  useLayoutEffect(() => {
+    layoutItems(posRef.current);
+  }, [layoutItems]);
 
   const startLoop = useCallback(() => {
     if (rafRef.current != null) {
@@ -286,12 +303,21 @@ const OptionWheel = ({
         else if (d < -cfg.count / 2) d += cfg.count;
       }
       applyTarget(cur + d, true);
+      onSelectRef.current?.(index, cfg.items[index] as string);
     },
     [applyTarget]
   );
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const cfg = cfgRef.current;
+        if (cfg.count <= 0) return;
+        const idx = ((Math.round(targetRef.current) % cfg.count) + cfg.count) % cfg.count;
+        onSelectRef.current?.(idx, cfg.items[idx] as string);
+        return;
+      }
       let delta: number | null = null;
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') delta = -1;
       else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') delta = 1;
@@ -305,7 +331,15 @@ const OptionWheel = ({
   useEffect(() => {
     if (selected === undefined) return;
     if (selected !== selectedRef.current) {
-      applyTarget(selected, true, true);
+      const cfg = cfgRef.current;
+      if (cfg.count <= 0) return;
+      const cur = targetRef.current;
+      let d = selected - (((Math.round(cur) % cfg.count) + cfg.count) % cfg.count);
+      if (cfg.loop && cfg.count > 1) {
+        if (d > cfg.count / 2) d -= cfg.count;
+        else if (d < -cfg.count / 2) d += cfg.count;
+      }
+      applyTarget(Math.round(cur) + d, true, true);
     }
   }, [selected, applyTarget]);
 

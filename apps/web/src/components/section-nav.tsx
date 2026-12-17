@@ -26,6 +26,10 @@ const PANEL_FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 
+const EDGE_REVEAL_PX = 72;
+const HIDE_DELAY_MS = 600;
+const SNAP_BACK_DELAY_MS = 4000;
+
 function getVisibleSections(): SectionItem[] {
   return SECTION_DEFINITIONS.filter(
     ([, id]) => id === "top" || document.getElementById(id) !== null,
@@ -72,9 +76,13 @@ export function SectionNav() {
   const [mounted, setMounted] = useState(false);
   const [sections, setSections] = useState<SectionItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [wheelBrowseIndex, setWheelBrowseIndex] = useState<number | null>(null);
+  const [isDesktopWheelVisible, setIsDesktopWheelVisible] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
   const sectionsRef = useRef<SectionItem[]>([]);
+  const activeIndexRef = useRef(0);
+  const wheelBrowseIndexRef = useRef<number | null>(null);
   const programmaticScrollRef = useRef(false);
   const scrollUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -82,16 +90,32 @@ export function SectionNav() {
   const pendingNavigateTimerRef = useRef<
     ReturnType<typeof setTimeout> | undefined
   >(undefined);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const snapBackTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+
+  const pointerInEdgeRef = useRef(false);
+  const pointerOverWheelRef = useRef(false);
+  const isWheelDraggingRef = useRef(false);
+  const hasFocusWithinRef = useRef(false);
+
   const pillRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const wasPanelOpenRef = useRef(false);
+
+  activeIndexRef.current = activeIndex;
 
   // Render wheel navigation only after mount so SSR HTML stays clean.
   useEffect(() => {
     const presentSections = getVisibleSections();
     sectionsRef.current = presentSections;
+    const initialIndex = computeActiveSectionIndex(presentSections);
+    activeIndexRef.current = initialIndex;
     setSections(presentSections);
-    setActiveIndex(computeActiveSectionIndex(presentSections));
+    setActiveIndex(initialIndex);
     setMounted(true);
   }, []);
 
@@ -99,6 +123,108 @@ export function SectionNav() {
     programmaticScrollRef.current = false;
     clearTimeout(scrollUnlockTimerRef.current);
   }, []);
+
+  const updateDesktopVisibility = useCallback(() => {
+    const shouldStayVisible =
+      pointerInEdgeRef.current ||
+      pointerOverWheelRef.current ||
+      isWheelDraggingRef.current ||
+      hasFocusWithinRef.current;
+
+    if (shouldStayVisible) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = undefined;
+      setIsDesktopWheelVisible(true);
+      return;
+    }
+
+    if (hideTimerRef.current !== undefined) {
+      return;
+    }
+
+    hideTimerRef.current = setTimeout(() => {
+      hideTimerRef.current = undefined;
+      setIsDesktopWheelVisible(false);
+    }, HIDE_DELAY_MS);
+  }, []);
+
+  const scheduleSnapBack = useCallback(() => {
+    clearTimeout(snapBackTimerRef.current);
+    snapBackTimerRef.current = undefined;
+
+    if (
+      wheelBrowseIndexRef.current === null ||
+      pointerOverWheelRef.current ||
+      isWheelDraggingRef.current
+    ) {
+      return;
+    }
+
+    snapBackTimerRef.current = setTimeout(() => {
+      snapBackTimerRef.current = undefined;
+      wheelBrowseIndexRef.current = null;
+      setWheelBrowseIndex(null);
+    }, SNAP_BACK_DELAY_MS);
+  }, []);
+
+  // Desktop (>=1280px) edge-reveal pointer listener & drag-end release.
+  useEffect(() => {
+    if (!mounted) {
+      return undefined;
+    }
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") {
+        return;
+      }
+      if (window.innerWidth < 1280) {
+        if (pointerInEdgeRef.current) {
+          pointerInEdgeRef.current = false;
+          updateDesktopVisibility();
+        }
+        return;
+      }
+
+      const inEdge = event.clientX >= window.innerWidth - EDGE_REVEAL_PX;
+      if (inEdge !== pointerInEdgeRef.current) {
+        pointerInEdgeRef.current = inEdge;
+        updateDesktopVisibility();
+      }
+    };
+
+    const handlePointerRelease = () => {
+      if (!isWheelDraggingRef.current) {
+        return;
+      }
+      isWheelDraggingRef.current = false;
+      updateDesktopVisibility();
+      scheduleSnapBack();
+    };
+
+    const handleMouseOut = (event: MouseEvent) => {
+      if (event.relatedTarget !== null) {
+        return;
+      }
+      pointerInEdgeRef.current = false;
+      pointerOverWheelRef.current = false;
+      updateDesktopVisibility();
+      scheduleSnapBack();
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("pointerup", handlePointerRelease, { passive: true });
+    window.addEventListener("pointercancel", handlePointerRelease, {
+      passive: true,
+    });
+    document.addEventListener("mouseout", handleMouseOut);
+
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerRelease);
+      window.removeEventListener("pointercancel", handlePointerRelease);
+      document.removeEventListener("mouseout", handleMouseOut);
+    };
+  }, [mounted, updateDesktopVisibility, scheduleSnapBack]);
 
   // Scroll spy (passive + rAF throttled).
   useEffect(() => {
@@ -110,6 +236,12 @@ export function SectionNav() {
 
     const syncFromScroll = () => {
       rafId = 0;
+      if (wheelBrowseIndexRef.current !== null) {
+        wheelBrowseIndexRef.current = null;
+        setWheelBrowseIndex(null);
+        clearTimeout(snapBackTimerRef.current);
+        snapBackTimerRef.current = undefined;
+      }
       if (programmaticScrollRef.current) {
         return;
       }
@@ -208,19 +340,56 @@ export function SectionNav() {
     [prefersReducedMotion],
   );
 
-  const handleDesktopChange = useCallback(
+  // Browsing only rotates the wheel; snap back to activeIndex after 4s idle or on page scroll.
+  const handleWheelBrowse = useCallback(
     (index: number) => {
+      if (index === activeIndexRef.current) {
+        wheelBrowseIndexRef.current = null;
+        setWheelBrowseIndex(null);
+        clearTimeout(snapBackTimerRef.current);
+        snapBackTimerRef.current = undefined;
+        return;
+      }
+      wheelBrowseIndexRef.current = index;
+      setWheelBrowseIndex(index);
+      scheduleSnapBack();
+    },
+    [scheduleSnapBack],
+  );
+
+  const handleDesktopSelect = useCallback(
+    (index: number) => {
+      wheelBrowseIndexRef.current = null;
+      setWheelBrowseIndex(null);
+      clearTimeout(snapBackTimerRef.current);
+      snapBackTimerRef.current = undefined;
       navigateToSection(index);
     },
     [navigateToSection],
   );
 
+  const openPanel = useCallback(() => {
+    wheelBrowseIndexRef.current = null;
+    setWheelBrowseIndex(null);
+    clearTimeout(snapBackTimerRef.current);
+    snapBackTimerRef.current = undefined;
+    setIsPanelOpen(true);
+  }, []);
+
   const closePanel = useCallback(() => {
+    wheelBrowseIndexRef.current = null;
+    setWheelBrowseIndex(null);
+    clearTimeout(snapBackTimerRef.current);
+    snapBackTimerRef.current = undefined;
     setIsPanelOpen(false);
   }, []);
 
-  const handleMobileChange = useCallback(
+  const handleMobileSelect = useCallback(
     (index: number) => {
+      wheelBrowseIndexRef.current = null;
+      setWheelBrowseIndex(null);
+      clearTimeout(snapBackTimerRef.current);
+      snapBackTimerRef.current = undefined;
       setActiveIndex(index);
       setIsPanelOpen(false);
       clearTimeout(pendingNavigateTimerRef.current);
@@ -240,6 +409,8 @@ export function SectionNav() {
     return () => {
       clearTimeout(scrollUnlockTimerRef.current);
       clearTimeout(pendingNavigateTimerRef.current);
+      clearTimeout(hideTimerRef.current);
+      clearTimeout(snapBackTimerRef.current);
     };
   }, []);
 
@@ -349,15 +520,67 @@ export function SectionNav() {
 
   const labels = sections.map((section) => section.label);
   const activeLabel = sections[activeIndex]?.label ?? sections[0]?.label ?? "Home";
+  const wheelTargetIndex = wheelBrowseIndex ?? activeIndex;
   const wheelBlur = prefersReducedMotion ? 0 : 1.2;
   const wheelSmoothing = prefersReducedMotion ? 1 : 200;
 
   return (
     <>
-      {/* Layout A (>=1280px): note that scrolling the mouse wheel over OptionWheel changes sections by component design. */}
+      {/* Decorative right-edge hint bar (>=1280px) that fades out when the wheel slides in. */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed right-0 top-1/2 z-40 hidden h-12 w-[3px] -translate-y-1/2 rounded-l-full bg-gradient-to-b from-accent via-gold to-accent transition-opacity duration-200 min-[1280px]:block ${
+          isDesktopWheelVisible ? "opacity-0" : "opacity-40"
+        }`}
+      />
+
+      {/* Layout A (>=1280px): edge-revealed wheel; wheel scrolling rotates options only, selection navigates. */}
       <nav
         aria-label="Sections"
-        className="fixed right-0 top-1/2 z-40 hidden h-[360px] w-[190px] -translate-y-1/2 min-[1280px]:block"
+        aria-hidden={!isDesktopWheelVisible}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== "mouse") return;
+          pointerOverWheelRef.current = true;
+          clearTimeout(snapBackTimerRef.current);
+          snapBackTimerRef.current = undefined;
+          updateDesktopVisibility();
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "mouse") return;
+          pointerOverWheelRef.current = false;
+          updateDesktopVisibility();
+          scheduleSnapBack();
+        }}
+        onPointerDown={() => {
+          isWheelDraggingRef.current = true;
+          clearTimeout(snapBackTimerRef.current);
+          snapBackTimerRef.current = undefined;
+          updateDesktopVisibility();
+        }}
+        onFocus={() => {
+          hasFocusWithinRef.current = true;
+          updateDesktopVisibility();
+        }}
+        onBlur={(event) => {
+          if (
+            !event.currentTarget.contains(event.relatedTarget as Node | null)
+          ) {
+            hasFocusWithinRef.current = false;
+            updateDesktopVisibility();
+            scheduleSnapBack();
+          }
+        }}
+        className={`fixed right-0 top-1/2 z-40 hidden h-[360px] w-[190px] -translate-y-1/2 min-[1280px]:block ${
+          prefersReducedMotion
+            ? "transition-opacity duration-150"
+            : "transition-[transform,opacity] duration-250 ease-out"
+        } ${
+          isDesktopWheelVisible
+            ? "pointer-events-auto translate-x-0 opacity-100"
+            : prefersReducedMotion
+              ? "pointer-events-none opacity-0"
+              : "pointer-events-none translate-x-full opacity-0"
+        }`}
       >
         <div className="h-full w-full rounded-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-gold">
           <OptionWheel
@@ -371,14 +594,15 @@ export function SectionNav() {
             blur={wheelBlur}
             fade={0.3}
             inset={14}
-            loop={false}
+            loop
             draggable
             textColor="#8a867f"
             activeColor="#ECE8E1"
             smoothing={wheelSmoothing}
-            selected={activeIndex}
+            selected={wheelTargetIndex}
             defaultSelected={activeIndex}
-            onChange={handleDesktopChange}
+            onChange={handleWheelBrowse}
+            onSelect={handleDesktopSelect}
           />
         </div>
       </nav>
@@ -390,7 +614,7 @@ export function SectionNav() {
           type="button"
           aria-haspopup="dialog"
           aria-label="Open section menu"
-          onClick={() => setIsPanelOpen(true)}
+          onClick={openPanel}
           className="fixed bottom-5 right-4 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface/90 px-3.5 py-2 font-mono text-[11px] uppercase tracking-widest text-text backdrop-blur-md transition-colors hover:border-gold/60 min-[1280px]:hidden"
         >
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
@@ -443,14 +667,15 @@ export function SectionNav() {
                 blur={wheelBlur}
                 fade={0.3}
                 inset={14}
-                loop={false}
+                loop
                 draggable
                 textColor="#8a867f"
                 activeColor="#ECE8E1"
                 smoothing={wheelSmoothing}
-                selected={activeIndex}
+                selected={wheelTargetIndex}
                 defaultSelected={activeIndex}
-                onChange={handleMobileChange}
+                onChange={handleWheelBrowse}
+                onSelect={handleMobileSelect}
               />
             </div>
 
