@@ -11,7 +11,7 @@ import { ProjectTechFolder } from "@/components/project-tech-folder";
 import { ProjectsShowcase } from "@/components/projects-showcase";
 import { Reveal } from "@/components/reveal";
 import { ScrollIndicator } from "@/components/scroll-indicator";
-import { SectionNav } from "@/components/section-nav";
+import { SiteMenu } from "@/components/site-menu";
 import TechText from "@/components/tech-text";
 import { getPortfolioContent } from "@/lib/content";
 
@@ -129,6 +129,9 @@ export default async function HomePage() {
 
   const hasEmail = !isTodoPlaceholder(site.email) && site.email.trim().length > 0;
   const encodedEmail = hasEmail ? encodeReversedBase64(site.email.trim()) : null;
+  const menuSocials = site.socials
+    .filter((social) => isSafeExternalOrLocalHref(social.href))
+    .map((social) => ({ label: social.label, link: social.href }));
 
   return (
     <div className="min-h-screen overflow-x-clip bg-bg text-text">
@@ -535,9 +538,9 @@ export default async function HomePage() {
         </div>
       </main>
 
-      <SectionNav />
+      <SiteMenu socialItems={menuSocials} />
 
-      <footer className="border-t border-border pt-6 pb-20 min-[1280px]:py-6">
+      <footer className="border-t border-border py-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 font-mono text-xs text-muted">
           <span>{site.name}</span>
           <span>{site.role}</span>
