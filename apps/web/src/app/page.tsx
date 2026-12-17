@@ -52,7 +52,7 @@ export default async function HomePage() {
   const hasAboutTodo = site.about.paragraphs.some(isTodoPlaceholder);
 
   return (
-    <div className="min-h-screen bg-bg text-text">
+    <div className="min-h-screen overflow-x-clip bg-bg text-text">
       <main id="main-content">
         <section
           aria-labelledby="hero-heading"

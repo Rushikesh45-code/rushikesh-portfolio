@@ -3,12 +3,15 @@
 import { isTodoPlaceholder, type Project } from "@portfolio/shared";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import BorderGlow from "@/components/border-glow";
 import { Reveal } from "@/components/reveal";
 
 const ProjectModal = dynamic(
   () => import("@/components/project-modal").then((mod) => mod.ProjectModal),
   { ssr: false },
 );
+
+const BORDER_GLOW_COLORS = ["#E8352B", "#D9A441", "#ECE8E1"];
 
 interface ProjectsShowcaseProps {
   projects: Project[];
@@ -21,6 +24,9 @@ interface ProjectCardProps {
 }
 
 function ProjectCard({ project, featured = false, onSelect }: ProjectCardProps) {
+  const cardWrapperRef = useRef<HTMLDivElement>(null);
+  const [shouldAnimateSweep, setShouldAnimateSweep] = useState(false);
+
   const visibleTags = (
     process.env.NODE_ENV === "production"
       ? project.tags.filter((tag) => !isTodoPlaceholder(tag))
@@ -30,62 +36,103 @@ function ProjectCard({ project, featured = false, onSelect }: ProjectCardProps) 
   const showDevTodo =
     process.env.NODE_ENV !== "production" && isTodoPlaceholder(project.title);
 
+  // On touch-only devices, trigger the BorderGlow sweep once when entering view.
+  useEffect(() => {
+    const el = cardWrapperRef.current;
+    if (!el) {
+      return undefined;
+    }
+
+    const isTouchOnly =
+      window.matchMedia?.("(hover: none)")?.matches ?? false;
+    const prefersReducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+
+    if (!isTouchOnly || prefersReducedMotion) {
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry?.isIntersecting) {
+          setShouldAnimateSweep(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.4 },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={(event) => onSelect(project.id, event.currentTarget)}
-      className={`group relative flex h-full w-full cursor-pointer flex-col justify-between overflow-hidden rounded-md border border-border bg-surface text-left transition-colors hover:border-accent/60 ${
-        featured ? "p-7 sm:p-8" : "p-6"
-      }`}
-    >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-accent opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
-      />
-
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <h3
-            className={`font-heading font-bold uppercase tracking-wide text-text ${
-              featured ? "text-3xl sm:text-4xl" : "text-2xl"
-            }`}
-          >
-            {project.title}
-          </h3>
-          {showDevTodo && (
-            <span className="inline-flex items-center rounded-sm border border-gold/40 bg-gold/10 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-gold">
-              TODO
-            </span>
-          )}
-        </div>
-
-        <p
-          className={`leading-relaxed text-muted ${
-            featured ? "max-w-3xl text-base" : "text-sm"
+    <div ref={cardWrapperRef} className="h-full">
+      <BorderGlow
+        className="h-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-bg"
+        backgroundColor="#151517"
+        borderRadius={10}
+        glowColor="4 80 54"
+        colors={BORDER_GLOW_COLORS}
+        glowRadius={28}
+        glowIntensity={0.8}
+        edgeSensitivity={30}
+        coneSpread={25}
+        animated={shouldAnimateSweep}
+      >
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={(event) => onSelect(project.id, event.currentTarget)}
+          className={`group relative flex h-full w-full flex-1 cursor-pointer flex-col justify-between rounded-[10px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
+            featured ? "p-7 sm:p-8" : "p-6"
           }`}
         >
-          {project.summary}
-        </p>
-      </div>
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <h3
+                className={`font-heading font-bold uppercase tracking-wide text-text ${
+                  featured ? "text-3xl sm:text-4xl" : "text-2xl"
+                }`}
+              >
+                {project.title}
+              </h3>
+              {showDevTodo && (
+                <span className="inline-flex items-center rounded-sm border border-gold/40 bg-gold/10 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-gold">
+                  TODO
+                </span>
+              )}
+            </div>
 
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-border pt-4">
-        <div className="flex flex-wrap gap-2">
-          {visibleTags.map((tag, idx) => (
-            <span
-              key={`${project.id}-tag-${idx}`}
-              className="rounded-sm border border-border bg-bg px-2 py-0.5 font-mono text-xs text-muted"
+            <p
+              className={`leading-relaxed text-muted ${
+                featured ? "max-w-3xl text-base" : "text-sm"
+              }`}
             >
-              {tag}
-            </span>
-          ))}
-        </div>
+              {project.summary}
+            </p>
+          </div>
 
-        <span className="font-mono text-xs uppercase tracking-wider text-gold transition-transform duration-200 group-hover:translate-x-0.5">
-          View details
-        </span>
-      </div>
-    </button>
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-border pt-4">
+            <div className="flex flex-wrap gap-2">
+              {visibleTags.map((tag, idx) => (
+                <span
+                  key={`${project.id}-tag-${idx}`}
+                  className="rounded-sm border border-border bg-bg px-2 py-0.5 font-mono text-xs text-muted"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            <span className="font-mono text-xs uppercase tracking-wider text-gold transition-transform duration-200 group-hover:translate-x-0.5">
+              View details
+            </span>
+          </div>
+        </button>
+      </BorderGlow>
+    </div>
   );
 }
 
