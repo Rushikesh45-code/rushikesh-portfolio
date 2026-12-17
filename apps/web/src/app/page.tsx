@@ -11,6 +11,7 @@ import { ProjectTechFolder } from "@/components/project-tech-folder";
 import { ProjectsShowcase } from "@/components/projects-showcase";
 import { Reveal } from "@/components/reveal";
 import { ScrollIndicator } from "@/components/scroll-indicator";
+import { SectionNav } from "@/components/section-nav";
 import TechText from "@/components/tech-text";
 import { getPortfolioContent } from "@/lib/content";
 
@@ -133,6 +134,7 @@ export default async function HomePage() {
     <div className="min-h-screen overflow-x-clip bg-bg text-text">
       <main id="main-content">
         <section
+          id="top"
           aria-labelledby="hero-heading"
           className="relative flex min-h-svh flex-col items-center justify-center px-6 py-16 text-center"
         >
@@ -533,7 +535,9 @@ export default async function HomePage() {
         </div>
       </main>
 
-      <footer className="border-t border-border py-6">
+      <SectionNav />
+
+      <footer className="border-t border-border pt-6 pb-20 min-[1280px]:py-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 font-mono text-xs text-muted">
           <span>{site.name}</span>
           <span>{site.role}</span>
