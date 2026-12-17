@@ -1,30 +1,22 @@
 {
   "technologies": [
-    {
-      "id": "todo-tech-1",
-      "name": "TODO: add language",
-      "category": "languages",
-      "note": "TODO: add optional context note"
-    },
-    {
-      "id": "todo-tech-2",
-      "name": "TODO: add backend technology",
-      "category": "backend"
-    },
-    {
-      "id": "todo-tech-3",
-      "name": "TODO: add database",
-      "category": "databases"
-    },
-    {
-      "id": "todo-tech-4",
-      "name": "TODO: add tool",
-      "category": "tools"
-    },
-    {
-      "id": "todo-tech-5",
-      "name": "TODO: add CS foundation",
-      "category": "foundations"
-    }
+    { "id": "python", "name": "Python", "category": "languages", "group": "core" },
+    { "id": "javascript", "name": "JavaScript", "category": "languages", "group": "core" },
+    { "id": "cpp", "name": "C++", "category": "languages", "group": "core" },
+    { "id": "go", "name": "Go", "category": "languages", "group": "core" },
+    { "id": "nodejs", "name": "Node.js", "category": "backend", "group": "core" },
+    { "id": "express", "name": "Express.js", "category": "backend", "group": "core" },
+    { "id": "rest-apis", "name": "REST APIs", "category": "backend", "group": "core" },
+    { "id": "mongodb", "name": "MongoDB", "category": "databases", "group": "core" },
+    { "id": "git", "name": "Git", "category": "tools", "group": "core" },
+    { "id": "github", "name": "GitHub", "category": "tools", "group": "core" },
+    { "id": "vscode", "name": "VS Code", "category": "tools", "group": "core" },
+    { "id": "postman", "name": "Postman", "category": "tools", "group": "core" },
+    { "id": "supabase", "name": "Supabase", "category": "tools", "group": "core" },
+    { "id": "dsa", "name": "Data Structures & Algorithms", "category": "foundations", "group": "core" },
+    { "id": "fastapi", "name": "FastAPI", "category": "backend", "group": "project", "usedIn": ["agrinex"] },
+    { "id": "pydantic", "name": "Pydantic", "category": "backend", "group": "project", "usedIn": ["agrinex"] },
+    { "id": "postgresql", "name": "PostgreSQL", "category": "databases", "group": "project", "usedIn": ["agrinex"] },
+    { "id": "gemini-api", "name": "Google Gemini API", "category": "tools", "group": "project", "usedIn": ["agrinex", "personal-finance-tracker"] }
   ]
 }

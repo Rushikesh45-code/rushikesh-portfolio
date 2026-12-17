@@ -1,11 +1,11 @@
 {
   "education": [
     {
-      "id": "todo-education-1",
-      "institution": "TODO: add institution name",
-      "degree": "TODO: add degree or program",
-      "expectedYear": "TODO: add expected graduation year",
-      "notes": "TODO: add optional coursework or notes"
+      "id": "btech-cs",
+      "institution": "Smt. Indira Gandhi College of Engineering",
+      "degree": "B.Tech",
+      "field": "Computer Science",
+      "expectedGraduation": "2029"
     }
   ]
 }

@@ -90,11 +90,15 @@ export const TechnologyCategorySchema = z.enum([
   "foundations",
 ]);
 
+export const TechnologyGroupSchema = z.enum(["core", "project"]);
+
 // Intentionally omits proficiency levels or percentages.
 export const TechnologySchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   category: TechnologyCategorySchema,
+  group: TechnologyGroupSchema.optional(),
+  usedIn: z.array(z.string().min(1)).optional(),
   note: z.string().min(1).optional(),
 });
 
@@ -102,13 +106,30 @@ export const TechnologiesFileSchema = z.object({
   technologies: z.array(TechnologySchema),
 });
 
+export const CertificateStatusSchema = z.enum(["confirmed", "unconfirmed"]);
+export const CertificateKindSchema = z.enum(["participation", "course"]);
+
+export const CertificateBreakdownItemSchema = z.object({
+  label: z.string().min(1),
+  value: z.string().min(1),
+});
+
 export const CertificateSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
-  issuer: z.string().min(1),
-  issuedDate: z.string().min(1),
+  issuer: z.string().min(1).optional(),
+  issuedDate: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
   fileUrl: z.string().min(1).optional(),
+  status: CertificateStatusSchema.optional(),
+  kind: CertificateKindSchema.optional(),
+  label: z.string().min(1).optional(),
+  note: z.string().min(1).optional(),
+  session: z.string().min(1).optional(),
+  duration: z.string().min(1).optional(),
+  grade: z.string().min(1).optional(),
+  score: z.string().min(1).optional(),
+  breakdown: z.array(CertificateBreakdownItemSchema).optional(),
 });
 
 export const CertificatesFileSchema = z.object({
@@ -119,7 +140,9 @@ export const EducationEntrySchema = z.object({
   id: z.string().min(1),
   institution: z.string().min(1),
   degree: z.string().min(1),
-  expectedYear: z.string().min(1),
+  field: z.string().min(1).optional(),
+  expectedGraduation: z.string().min(1).optional(),
+  expectedYear: z.string().min(1).optional(),
   notes: z.string().min(1).optional(),
 });
 
@@ -146,8 +169,14 @@ export type ProjectMedia = z.infer<typeof ProjectMediaSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectsFile = z.infer<typeof ProjectsFileSchema>;
 export type TechnologyCategory = z.infer<typeof TechnologyCategorySchema>;
+export type TechnologyGroup = z.infer<typeof TechnologyGroupSchema>;
 export type Technology = z.infer<typeof TechnologySchema>;
 export type TechnologiesFile = z.infer<typeof TechnologiesFileSchema>;
+export type CertificateStatus = z.infer<typeof CertificateStatusSchema>;
+export type CertificateKind = z.infer<typeof CertificateKindSchema>;
+export type CertificateBreakdownItem = z.infer<
+  typeof CertificateBreakdownItemSchema
+>;
 export type Certificate = z.infer<typeof CertificateSchema>;
 export type CertificatesFile = z.infer<typeof CertificatesFileSchema>;
 export type EducationEntry = z.infer<typeof EducationEntrySchema>;

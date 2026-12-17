@@ -1,12 +1,28 @@
 {
   "certificates": [
     {
-      "id": "todo-certificate-1",
-      "title": "TODO: add certificate title",
-      "issuer": "TODO: add issuing organization",
-      "issuedDate": "TODO: add issued date",
-      "description": "TODO: add optional certificate description",
-      "fileUrl": "TODO: add optional certificate file URL"
+      "id": "zero-dependency",
+      "title": "Zero Dependency",
+      "kind": "participation",
+      "label": "Participation Certificate",
+      "note": "Participated by building SwiftSearch.",
+      "status": "confirmed"
+    },
+    {
+      "id": "nptel-java",
+      "title": "Programming in Java",
+      "issuer": "NPTEL (coordinated by IIT Kharagpur)",
+      "kind": "course",
+      "label": "NPTEL Online Certification",
+      "session": "Jul-Oct 2026",
+      "duration": "12-week course",
+      "grade": "Elite + Silver",
+      "score": "78%",
+      "breakdown": [
+        { "label": "Online assignments", "value": "23.94/25" },
+        { "label": "Proctored exam", "value": "54/75" }
+      ],
+      "status": "confirmed"
     }
   ]
 }

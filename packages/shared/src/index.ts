@@ -1,6 +1,9 @@
 export {
   AboutSectionSchema,
+  CertificateBreakdownItemSchema,
+  CertificateKindSchema,
   CertificateSchema,
+  CertificateStatusSchema,
   CertificatesFileSchema,
   EducationEntrySchema,
   EducationFileSchema,
@@ -16,6 +19,7 @@ export {
   SocialLinkSchema,
   TechnologiesFileSchema,
   TechnologyCategorySchema,
+  TechnologyGroupSchema,
   TechnologySchema,
   isSafeExternalOrLocalHref,
   isTodoPlaceholder,
@@ -24,6 +28,9 @@ export {
 export type {
   AboutSection,
   Certificate,
+  CertificateBreakdownItem,
+  CertificateKind,
+  CertificateStatus,
   CertificatesFile,
   EducationEntry,
   EducationFile,
@@ -40,4 +47,5 @@ export type {
   TechnologiesFile,
   Technology,
   TechnologyCategory,
+  TechnologyGroup,
 } from "./schemas";
