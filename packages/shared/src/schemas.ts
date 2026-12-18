@@ -124,6 +124,7 @@ export const CertificateSchema = z.object({
   status: CertificateStatusSchema.optional(),
   kind: CertificateKindSchema.optional(),
   label: z.string().min(1).optional(),
+  shortNote: z.string().min(1).optional(),
   note: z.string().min(1).optional(),
   session: z.string().min(1).optional(),
   duration: z.string().min(1).optional(),

@@ -5,6 +5,7 @@ import {
   type Technology,
   type TechnologyCategory,
 } from "@portfolio/shared";
+import { CertificatesShowcase } from "@/components/certifications-showcase";
 import { ContactEmail } from "@/components/contact-email";
 import { HighlightedText } from "@/components/highlighted-text";
 import { ProjectTechFolder } from "@/components/project-tech-folder";
@@ -374,98 +375,7 @@ export default async function HomePage() {
                 </div>
               </Reveal>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                {visibleCertificates.map((cert, idx) => {
-                  const hasResults = Boolean(
-                    cert.score ||
-                      cert.grade ||
-                      (cert.breakdown && cert.breakdown.length > 0),
-                  );
-                  const isUnconfirmed = cert.status === "unconfirmed";
-
-                  return (
-                    <Reveal key={cert.id} delay={idx * 0.04}>
-                      <article className="flex h-full flex-col justify-between rounded-md border border-border bg-surface p-6">
-                        <div className="space-y-3">
-                          {(cert.label || (!isProd && isUnconfirmed)) && (
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              {cert.label && (
-                                <span className="font-mono text-xs uppercase tracking-wider text-gold">
-                                  {cert.label}
-                                </span>
-                              )}
-                              {!isProd && isUnconfirmed && (
-                                <span className="rounded-sm border border-dashed border-gold/50 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-gold">
-                                  Unconfirmed
-                                </span>
-                              )}
-                            </div>
-                          )}
-
-                          <h3 className="font-heading text-2xl font-bold uppercase tracking-wide text-text">
-                            {cert.title}
-                          </h3>
-
-                          {cert.issuer && (
-                            <p className="text-sm text-text/90">
-                              {cert.issuer}
-                            </p>
-                          )}
-
-                          {(cert.session || cert.duration) && (
-                            <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted">
-                              {cert.session && <span>{cert.session}</span>}
-                              {cert.session && cert.duration && (
-                                <span aria-hidden="true">/</span>
-                              )}
-                              {cert.duration && <span>{cert.duration}</span>}
-                            </div>
-                          )}
-
-                          {cert.note && (
-                            <p className="text-sm leading-relaxed text-muted">
-                              {cert.note}
-                            </p>
-                          )}
-                        </div>
-
-                        {hasResults && (
-                          <div className="mt-5 space-y-2 border-t border-border pt-4">
-                            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                              {cert.score && (
-                                <span className="font-mono text-xs text-text">
-                                  Consolidated score: {cert.score}
-                                </span>
-                              )}
-                              {cert.grade && (
-                                <span className="font-mono text-xs uppercase tracking-wider text-gold">
-                                  {cert.grade}
-                                </span>
-                              )}
-                            </div>
-
-                            {cert.breakdown && cert.breakdown.length > 0 && (
-                              <ul className="space-y-1 font-mono text-xs text-muted">
-                                {cert.breakdown.map((item) => (
-                                  <li
-                                    key={`${cert.id}-${item.label}`}
-                                    className="flex items-center justify-between gap-4"
-                                  >
-                                    <span>{item.label}</span>
-                                    <span className="text-text">
-                                      {item.value}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    </Reveal>
-                  );
-                })}
-              </div>
+              <CertificatesShowcase certificates={visibleCertificates} />
             </section>
           )}
 
