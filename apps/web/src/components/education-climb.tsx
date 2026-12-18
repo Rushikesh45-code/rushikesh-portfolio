@@ -145,10 +145,10 @@ function getLabelPlacement(id: CheckpointId, pt: MountainPoint) {
     case "foundations":
       return { x: pt.x, y: pt.y - 14, textAnchor: "middle" as const };
     case "backend":
-      return { x: pt.x + 16, y: pt.y + 4, textAnchor: "start" as const };
+      return { x: pt.x - 16, y: pt.y + 4, textAnchor: "end" as const };
     case "mid":
     case "curiosity":
-      return { x: pt.x - 16, y: pt.y + 4, textAnchor: "end" as const };
+      return { x: pt.x + 16, y: pt.y + 4, textAnchor: "start" as const };
   }
 }
 
@@ -166,6 +166,7 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
   const routeDrawnRef = useRef(false);
 
   const routeMaskId = useId();
+  const summitGlowId = useId();
   const isInView = useInView(containerRef, { once: true, amount: 0.25 });
   const [useRouteMask, setUseRouteMask] = useState(false);
 
@@ -198,6 +199,9 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
 
   const initialMarkerPoint =
     geometry.points[defaultSelectedId] ?? geometry.points.foundations;
+  const summitPoint = geometry.points.curiosity;
+  const hasSummit = checkpoints.some((cp) => cp.id === "curiosity");
+  const isCuriositySelected = activeCheckpoint?.id === "curiosity";
 
   // Measure path lengths for checkpoints and prepare the scroll-in route mask.
   useEffect(() => {
@@ -403,8 +407,8 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
   return (
     <Reveal>
       <div ref={containerRef} className="space-y-4">
-        <div className="grid grid-cols-1 gap-7 min-[820px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.5fr)] min-[820px]:items-center">
-          <div className="rounded-[10px] border border-border bg-bg p-2">
+        <div className="grid grid-cols-1 gap-7 min-[820px]:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] min-[820px]:items-center">
+          <div className="relative">
             <svg
               viewBox={geometry.viewBox}
               role="img"
@@ -422,6 +426,10 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
                     strokeLinecap="round"
                   />
                 </mask>
+                <radialGradient id={summitGlowId}>
+                  <stop offset="0" stopColor="#D9A441" stopOpacity={0.55} />
+                  <stop offset="1" stopColor="#D9A441" stopOpacity={0} />
+                </radialGradient>
               </defs>
 
               {geometry.rows.map((row, idx) => (
@@ -432,7 +440,7 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
                     fill="none"
                     stroke="#ECE8E1"
                     strokeOpacity={row.strokeOpacity}
-                    strokeWidth={1}
+                    strokeWidth={row.strokeWidth}
                   />
                 </g>
               ))}
@@ -453,7 +461,7 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
                     y={band.y - 6}
                     fill="#8a867f"
                     fontFamily="var(--font-mono)"
-                    className="text-[12px] min-[820px]:text-[9px] uppercase"
+                    className="text-[10px] uppercase"
                     style={{
                       letterSpacing: "0.2em",
                       paintOrder: "stroke",
@@ -476,6 +484,23 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
                   strokeDasharray="5 6"
                   strokeLinecap="round"
                   mask={useRouteMask ? `url(#${routeMaskId})` : undefined}
+                />
+              )}
+
+              {hasSummit && (
+                <circle
+                  cx={summitPoint.x}
+                  cy={summitPoint.y}
+                  r={70}
+                  fill={`url(#${summitGlowId})`}
+                  aria-hidden="true"
+                  className="pointer-events-none"
+                  style={{
+                    opacity: isCuriositySelected ? 1 : 0.35,
+                    transition: prefersReducedMotion
+                      ? "none"
+                      : "opacity 400ms ease",
+                  }}
                 />
               )}
 
@@ -543,7 +568,7 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
                       textAnchor={labelPos.textAnchor}
                       fontFamily="var(--font-mono)"
                       fill={isSelected ? "#D9A441" : "#8a867f"}
-                      className={`text-[15px] min-[820px]:text-[10.5px] uppercase ${
+                      className={`text-[15px] min-[820px]:text-[12px] uppercase ${
                         isSelected
                           ? ""
                           : "transition-colors group-hover:fill-[#ECE8E1]"
@@ -552,7 +577,8 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
                         letterSpacing: "0.08em",
                         paintOrder: "stroke",
                         stroke: "#0B0B0C",
-                        strokeWidth: 4,
+                        strokeWidth: 5,
+                        strokeLinejoin: "round",
                       }}
                     >
                       {cp.label}
@@ -560,6 +586,23 @@ export function EducationClimb({ education, climb }: EducationClimbProps) {
                   </g>
                 );
               })}
+
+              {hasSummit && (
+                <g aria-hidden="true" className="pointer-events-none">
+                  <line
+                    x1={summitPoint.x}
+                    y1={summitPoint.y - 9}
+                    x2={summitPoint.x}
+                    y2={summitPoint.y - 34}
+                    stroke="#D9A441"
+                    strokeWidth={1.6}
+                  />
+                  <path
+                    d={`M${summitPoint.x},${summitPoint.y - 34} L${summitPoint.x + 20},${summitPoint.y - 28} L${summitPoint.x},${summitPoint.y - 22} Z`}
+                    fill="#E8352B"
+                  />
+                </g>
+              )}
             </svg>
           </div>
 

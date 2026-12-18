@@ -9,6 +9,7 @@ export interface MountainRow {
   fillPath: string;
   linePath: string;
   strokeOpacity: number;
+  strokeWidth: number;
 }
 
 export interface HeightBand {
@@ -25,19 +26,19 @@ export interface MountainGeometry {
   bands: HeightBand[];
 }
 
-export const MOUNTAIN_VIEWBOX = "0 0 520 600";
-export const MOUNTAIN_X0 = 30;
-export const MOUNTAIN_X1 = 490;
+export const MOUNTAIN_VIEWBOX = "0 -34 520 674";
+export const MOUNTAIN_X0 = 24;
+export const MOUNTAIN_X1 = 496;
 
-const N_ROWS = 44;
+const N_ROWS = 38;
 const Y0 = 190;
-const Y1 = 570;
+const Y1 = 600;
 const SAMPLES = 120;
 
 const CHECKPOINT_COORDS: Record<CheckpointId, { x: number; d: number }> = {
-  foundations: { x: 0.3, d: 0.93 },
-  backend: { x: 0.4, d: 0.72 },
-  mid: { x: 0.63, d: 0.58 },
+  foundations: { x: 0.27, d: 0.93 },
+  backend: { x: 0.66, d: 0.76 },
+  mid: { x: 0.38, d: 0.6 },
   curiosity: { x: 0.52, d: 0.445 },
 };
 
@@ -55,10 +56,10 @@ function gaussian(
 
 function heightZ(x: number, d: number): number {
   let v =
-    gaussian(x, d, 0.52, 0.45, 0.045, 0.07, 235) +
-    gaussian(x, d, 0.24, 0.58, 0.03, 0.08, 115) +
-    gaussian(x, d, 0.8, 0.55, 0.035, 0.08, 125) +
-    gaussian(x, d, 0.38, 0.35, 0.05, 0.05, 70);
+    gaussian(x, d, 0.52, 0.45, 0.04, 0.07, 285) +
+    gaussian(x, d, 0.22, 0.6, 0.03, 0.08, 120) +
+    gaussian(x, d, 0.82, 0.57, 0.035, 0.08, 135) +
+    gaussian(x, d, 0.36, 0.36, 0.05, 0.05, 85);
   v += 7 * Math.sin(x * 23 + d * 9) + 5 * Math.sin(x * 41 - d * 13);
   const edge = Math.min(1, Math.min(x, 1 - x) * 7);
   return Math.max(0, v * edge);
@@ -120,10 +121,15 @@ export function buildMountainGeometry(
     }
     const linePath = coords.join(" ");
     const fillPath = `${linePath} L ${MOUNTAIN_X1},${Y1 + 40} L ${MOUNTAIN_X0},${Y1 + 40} Z`;
+    const isIndexLine = i % 6 === 5;
+    const strokeOpacity = Number(
+      ((isIndexLine ? 0.82 : 0.26) * (0.55 + 0.45 * d)).toFixed(4),
+    );
     rows.push({
       fillPath,
       linePath,
-      strokeOpacity: Number((0.16 + 0.5 * d).toFixed(4)),
+      strokeOpacity,
+      strokeWidth: isIndexLine ? 1.5 : 0.9,
     });
   }
 
@@ -149,7 +155,7 @@ export function buildMountainGeometry(
     {
       id: "base",
       label: "BASE",
-      y: roundCoord(points.foundations.y - 18),
+      y: roundCoord(points.foundations.y - 20),
     },
   ];
 
