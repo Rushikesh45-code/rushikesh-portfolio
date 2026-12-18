@@ -7,6 +7,7 @@ import {
 } from "@portfolio/shared";
 import { CertificatesShowcase } from "@/components/certifications-showcase";
 import { ContactEmail } from "@/components/contact-email";
+import { HeroAscii } from "@/components/hero-ascii";
 import { HighlightedText } from "@/components/highlighted-text";
 import { ProjectTechFolder } from "@/components/project-tech-folder";
 import { ProjectsShowcase } from "@/components/projects-showcase";
@@ -140,8 +141,9 @@ export default async function HomePage() {
         <section
           id="top"
           aria-labelledby="hero-heading"
-          className="relative flex min-h-svh flex-col items-center justify-center px-6 py-16 text-center"
+          className="relative isolate flex min-h-svh flex-col items-center justify-center px-6 py-16 text-center"
         >
+          <HeroAscii />
           <h1 id="hero-heading" className="sr-only">
             {site.name}
           </h1>
