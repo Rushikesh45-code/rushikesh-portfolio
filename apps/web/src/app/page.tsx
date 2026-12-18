@@ -7,6 +7,7 @@ import {
 } from "@portfolio/shared";
 import { CertificatesShowcase } from "@/components/certifications-showcase";
 import { ContactEmail } from "@/components/contact-email";
+import { EducationClimb } from "@/components/education-climb";
 import { HeroAscii } from "@/components/hero-ascii";
 import { HighlightedText } from "@/components/highlighted-text";
 import { ProjectTechFolder } from "@/components/project-tech-folder";
@@ -105,7 +106,7 @@ function encodeReversedBase64(value: string): string {
 }
 
 export default async function HomePage() {
-  const { site, projects, technologies, education, certificates } =
+  const { site, projects, technologies, education, climb, certificates } =
     await getPortfolioContent();
 
   const hasAboutTodo = site.about.paragraphs.some(isTodoPlaceholder);
@@ -325,33 +326,7 @@ export default async function HomePage() {
                 </div>
               </Reveal>
 
-              <div className="space-y-4">
-                {education.map((entry) => {
-                  const headingLine = entry.field
-                    ? `${entry.degree}, ${entry.field}`
-                    : entry.degree;
-                  const graduationYear =
-                    entry.expectedGraduation ?? entry.expectedYear;
-
-                  return (
-                    <Reveal key={entry.id} delay={0.04}>
-                      <div className="rounded-md border border-border bg-surface p-6">
-                        <h3 className="font-heading text-2xl font-bold uppercase tracking-wide text-text">
-                          {headingLine}
-                        </h3>
-                        <p className="mt-1 text-base text-text/90">
-                          {entry.institution}
-                        </p>
-                        {graduationYear && (
-                          <p className="mt-3 font-mono text-xs uppercase tracking-wider text-muted">
-                            Expected graduation: {graduationYear}
-                          </p>
-                        )}
-                      </div>
-                    </Reveal>
-                  );
-                })}
-              </div>
+              <EducationClimb education={education} climb={climb} />
             </section>
           )}
 

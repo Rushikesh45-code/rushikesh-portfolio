@@ -5,7 +5,38 @@
       "institution": "Smt. Indira Gandhi College of Engineering",
       "degree": "B.Tech",
       "field": "Computer Science",
-      "expectedGraduation": "2029"
+      "expectedGraduation": "2029",
+      "cgpa": "8.4"
+    }
+  ],
+  "climb": [
+    {
+      "id": "foundations",
+      "level": "base",
+      "label": "Foundations",
+      "eyebrow": "Base / 01",
+      "title": "Foundations",
+      "subtitle": "Where it started",
+      "body": "My journey began with learning the fundamentals of programming and understanding how computers solve problems. I explored languages like C++ and Python, gradually building my understanding of programming logic, problem-solving, and core computer science concepts.",
+      "tags": ["C++", "Python"]
+    },
+    {
+      "id": "backend",
+      "level": "base",
+      "label": "Backend",
+      "eyebrow": "Base / 02",
+      "title": "Backend & Systems",
+      "subtitle": "Finding my direction",
+      "body": "As I explored software development further, I became interested in what happens behind the scenes. I started working with JavaScript, Node.js, Express.js, REST APIs, and databases, learning how servers, databases, and applications work together. Building projects helped me turn that curiosity into practical experience and develop a stronger interest in backend engineering and systems.",
+      "tags": ["JavaScript", "Node.js", "Express.js", "REST APIs", "Databases"]
+    },
+    {
+      "id": "curiosity",
+      "level": "summit",
+      "label": "Curiosity",
+      "eyebrow": "Summit / Philosophy",
+      "title": "Curiosity Has No Limits",
+      "body": "My philosophy of continuous learning and exploration."
     }
   ]
 }

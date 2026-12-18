@@ -8,13 +8,14 @@ import {
   SiteConfigSchema,
   TechnologiesFileSchema,
   type Certificate,
+  type EducationClimbItem,
   type EducationEntry,
   type PortfolioContent,
   type Project,
   type SiteConfig,
   type Technology,
 } from "@portfolio/shared";
-import type { ZodType } from "zod";
+import type { ZodType, ZodTypeDef } from "zod";
 
 export type ContentSource = "json" | "last-good-cache" | "fallback-placeholder";
 
@@ -49,6 +50,7 @@ const FALLBACK_PLACEHOLDER_CONTENT: PortfolioContent = {
   technologies: [],
   certificates: [],
   education: [],
+  climb: [],
 };
 
 // In-memory cache of the most recent valid payload across ISR revalidations.
@@ -66,7 +68,7 @@ function resolveContentDirectory(): string {
 
 async function readValidatedFile<T>(
   fileName: string,
-  schema: ZodType<T>,
+  schema: ZodType<T, ZodTypeDef, unknown>,
   contentDir: string,
 ): Promise<T> {
   const filePath = path.join(contentDir, fileName);
@@ -114,6 +116,7 @@ export async function getPortfolioSnapshot(): Promise<PortfolioSnapshot> {
       technologies: technologiesFile.technologies,
       certificates: certificatesFile.certificates,
       education: educationFile.education,
+      climb: educationFile.climb,
     });
 
     lastGoodContent = assembled;
@@ -180,4 +183,9 @@ export async function getCertificates(): Promise<Certificate[]> {
 export async function getEducation(): Promise<EducationEntry[]> {
   const content = await getPortfolioContent();
   return content.education;
+}
+
+export async function getEducationClimb(): Promise<EducationClimbItem[]> {
+  const content = await getPortfolioContent();
+  return content.climb;
 }

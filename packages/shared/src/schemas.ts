@@ -144,11 +144,26 @@ export const EducationEntrySchema = z.object({
   field: z.string().min(1).optional(),
   expectedGraduation: z.string().min(1).optional(),
   expectedYear: z.string().min(1).optional(),
+  cgpa: z.string().min(1).optional(),
   notes: z.string().min(1).optional(),
+});
+
+export const EducationClimbLevelSchema = z.enum(["base", "summit"]);
+
+export const EducationClimbItemSchema = z.object({
+  id: z.string().min(1),
+  level: EducationClimbLevelSchema,
+  label: z.string().min(1),
+  eyebrow: z.string().min(1),
+  title: z.string().min(1),
+  subtitle: z.string().min(1).optional(),
+  body: z.string().min(1),
+  tags: z.array(z.string().min(1)).optional(),
 });
 
 export const EducationFileSchema = z.object({
   education: z.array(EducationEntrySchema),
+  climb: z.array(EducationClimbItemSchema).default([]),
 });
 
 export const PortfolioContentSchema = z.object({
@@ -157,6 +172,7 @@ export const PortfolioContentSchema = z.object({
   technologies: z.array(TechnologySchema),
   certificates: z.array(CertificateSchema),
   education: z.array(EducationEntrySchema),
+  climb: z.array(EducationClimbItemSchema),
 });
 
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
@@ -181,6 +197,8 @@ export type CertificateBreakdownItem = z.infer<
 export type Certificate = z.infer<typeof CertificateSchema>;
 export type CertificatesFile = z.infer<typeof CertificatesFileSchema>;
 export type EducationEntry = z.infer<typeof EducationEntrySchema>;
+export type EducationClimbLevel = z.infer<typeof EducationClimbLevelSchema>;
+export type EducationClimbItem = z.infer<typeof EducationClimbItemSchema>;
 export type EducationFile = z.infer<typeof EducationFileSchema>;
 export type PortfolioContent = z.infer<typeof PortfolioContentSchema>;
 
