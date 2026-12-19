@@ -6,6 +6,8 @@ import {
   type TechnologyCategory,
 } from "@portfolio/shared";
 import { CertificatesShowcase } from "@/components/certifications-showcase";
+import { AdminEntry } from "@/components/admin/admin-entry";
+import { AdminProvider } from "@/components/admin/admin-provider";
 import { ContactEmail } from "@/components/contact-email";
 import { EducationClimb } from "@/components/education-climb";
 import { HeroAscii } from "@/components/hero-ascii";
@@ -427,7 +429,11 @@ export default async function HomePage() {
 
       <SiteMenu socialItems={menuSocials} />
 
-      <footer className="border-t border-border py-6">
+      <AdminProvider>
+        <AdminEntry />
+      </AdminProvider>
+
+      <footer className="border-t border-border pt-6 pb-16 sm:py-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 font-mono text-xs text-muted">
           <span>{site.name}</span>
           <span>{site.role}</span>

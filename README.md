@@ -42,3 +42,16 @@ npm run build
 npm run start
 ```
 
+## Admin panel (local)
+
+To test the owner Admin panel locally against the API:
+
+1. Generate an Argon2id password hash with `npm run hash-password --workspace=@portfolio/api` and set `OWNER_PASSWORD_HASH='<hash>'` (single-quoted because it contains `$`) in `apps/api/.env`.
+2. Set `API_ORIGIN=http://localhost:4000` in `apps/web/.env.local` so Next.js proxies `/api/*` requests to the local API.
+3. Run the API and web app together:
+
+```bash
+npm run dev:api
+npm run dev --workspace=@portfolio/web
+```
+
