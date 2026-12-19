@@ -22,3 +22,5 @@ services:
         generateValue: true
       - key: SITE_ORIGIN
         sync: false
+      - key: REVALIDATE_SECRET
+        sync: false

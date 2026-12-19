@@ -97,6 +97,10 @@ const RawEnvSchema = z
       z.string().min(32).optional(),
     ),
     SITE_ORIGIN: optionalSingleOriginSchema,
+    REVALIDATE_SECRET: z.preprocess(
+      emptyToUndefined,
+      z.string().min(32).optional(),
+    ),
     SESSION_IDLE_MINUTES: z.preprocess(
       emptyToUndefined,
       z.coerce.number().int().min(1).default(120),
@@ -143,6 +147,7 @@ export interface Env {
   OWNER_PASSWORD_HASH?: string;
   SESSION_SECRET: string;
   SITE_ORIGIN?: string;
+  REVALIDATE_SECRET?: string;
   SESSION_IDLE_MINUTES: number;
   SESSION_ABSOLUTE_HOURS: number;
 }
@@ -181,6 +186,7 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): Env {
     OWNER_PASSWORD_HASH: result.data.OWNER_PASSWORD_HASH,
     SESSION_SECRET: resolvedSessionSecret,
     SITE_ORIGIN: result.data.SITE_ORIGIN,
+    REVALIDATE_SECRET: result.data.REVALIDATE_SECRET,
     SESSION_IDLE_MINUTES: result.data.SESSION_IDLE_MINUTES,
     SESSION_ABSOLUTE_HOURS: result.data.SESSION_ABSOLUTE_HOURS,
   };

@@ -9,6 +9,11 @@ import { MongoContentStore, type ContentStore } from "./lib/content-store.js";
 import { getDbState, pingDb, type DbDependency } from "./lib/db.js";
 import { logger as defaultLogger } from "./lib/logger.js";
 import { MongoSessionStore, type SessionStore } from "./lib/session-store.js";
+import {
+  HttpSiteNotifier,
+  NoopSiteNotifier,
+  type SiteNotifier,
+} from "./lib/site-notifier.js";
 import { createAttachSession } from "./middleware/auth.js";
 import { createErrorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
@@ -23,6 +28,7 @@ export interface CreateAppDeps {
   db?: DbDependency;
   sessionStore?: SessionStore;
   contentStore?: ContentStore;
+  siteNotifier?: SiteNotifier;
   now?: () => number;
   rateLimit?: {
     windowMs?: number;
@@ -85,6 +91,20 @@ export function createApp(deps: CreateAppDeps = {}): Express {
 
   if (!activeEnv.OWNER_PASSWORD_HASH) {
     activeLogger.warn("owner auth not configured");
+  }
+
+  let activeSiteNotifier: SiteNotifier;
+  if (deps.siteNotifier) {
+    activeSiteNotifier = deps.siteNotifier;
+  } else if (activeEnv.SITE_ORIGIN && activeEnv.REVALIDATE_SECRET) {
+    activeSiteNotifier = new HttpSiteNotifier({
+      siteOrigin: activeEnv.SITE_ORIGIN,
+      revalidateSecret: activeEnv.REVALIDATE_SECRET,
+      logger: activeLogger,
+    });
+  } else {
+    activeSiteNotifier = new NoopSiteNotifier();
+    activeLogger.info("instant refresh is off");
   }
 
   const app = express();
@@ -173,6 +193,7 @@ export function createApp(deps: CreateAppDeps = {}): Express {
       env: activeEnv,
       logger: activeLogger,
       contentStore: activeContentStore,
+      siteNotifier: activeSiteNotifier,
       now: activeNow,
       writeRateLimit: deps.writeRateLimit,
     }),

@@ -88,4 +88,20 @@ describe("env validation", () => {
     expect(caughtMessage).toContain("ALLOWED_ORIGIN");
     expect(caughtMessage).not.toContain(badOrigin);
   });
+
+  it("fails when REVALIDATE_SECRET is shorter than 32 characters without leaking its value", () => {
+    const shortRevalidate = "too-short-revalidate-secret";
+    let caughtMessage = "";
+    try {
+      parseEnv({
+        NODE_ENV: "development",
+        REVALIDATE_SECRET: shortRevalidate,
+      });
+    } catch (error) {
+      caughtMessage = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(caughtMessage).toContain("REVALIDATE_SECRET");
+    expect(caughtMessage).not.toContain(shortRevalidate);
+  });
 });

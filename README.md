@@ -55,3 +55,15 @@ npm run dev:api
 npm run dev --workspace=@portfolio/web
 ```
 
+## Instant refresh
+
+When the owner saves or restores content in the Admin panel, the API notifies `POST ${SITE_ORIGIN}/revalidate` so the public Vercel site refreshes within a few seconds instead of waiting up to 60 seconds:
+
+1. Generate a secret (never commit it):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+2. Set the exact same `REVALIDATE_SECRET` value in both the **Render** dashboard (with `SITE_ORIGIN`) and the **Vercel** project environment variables (**Production**).
+3. Redeploy both Render and Vercel.
+4. **Verify:** Save an edit in the Admin panel and reload the public page after a few seconds to see the change live.
+

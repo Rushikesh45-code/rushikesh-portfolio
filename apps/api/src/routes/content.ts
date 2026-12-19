@@ -19,6 +19,7 @@ import { rateLimit } from "express-rate-limit";
 import type { Logger } from "pino";
 import type { Env } from "../config/env.js";
 import type { ContentStore } from "../lib/content-store.js";
+import type { SiteNotifier } from "../lib/site-notifier.js";
 import {
   createCheckOrigin,
   requireCsrf,
@@ -34,6 +35,7 @@ export interface ContentRouterDeps {
   env: Env;
   logger: Logger;
   contentStore: ContentStore;
+  siteNotifier?: SiteNotifier;
   now: () => number;
   writeRateLimit?: {
     windowMs?: number;
@@ -90,6 +92,20 @@ function parseContentKey(rawKey: string | string[] | undefined): ContentKey | nu
 export function createContentRouter(deps: ContentRouterDeps): Router {
   const router = Router();
   const checkOrigin = createCheckOrigin(deps.env);
+
+  function triggerSiteRefresh(): void {
+    const notifier = deps.siteNotifier;
+    if (!notifier) {
+      return;
+    }
+    void Promise.resolve()
+      .then(() => notifier.notifyContentChanged())
+      .catch((error: unknown) => {
+        const errorName =
+          error instanceof Error ? error.name : "UnknownError";
+        deps.logger.warn({ errorName }, "content.revalidate.failed");
+      });
+  }
 
   const writeLimiter = rateLimit({
     windowMs: deps.writeRateLimit?.windowMs ?? WRITE_WINDOW_MS,
@@ -274,6 +290,7 @@ export function createContentRouter(deps: ContentRouterDeps): Router {
         { requestId, key, version: replaced.document.version },
         "content.write",
       );
+      triggerSiteRefresh();
 
       const responseBody = ContentWriteResponseSchema.parse({
         key: replaced.document.key,
@@ -384,6 +401,7 @@ export function createContentRouter(deps: ContentRouterDeps): Router {
         { requestId, key, version: replaced.document.version },
         "content.write",
       );
+      triggerSiteRefresh();
 
       const responseBody = ContentWriteResponseSchema.parse({
         key: replaced.document.key,

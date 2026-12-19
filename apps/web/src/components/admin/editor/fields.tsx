@@ -10,8 +10,10 @@ import {
 
 export function ValidationErrorSummary({
   issues,
+  onSelectIssue,
 }: {
   issues: readonly FieldIssue[];
+  onSelectIssue?: (path: string) => void;
 }) {
   if (issues.length === 0) {
     return null;
@@ -33,18 +35,28 @@ export function ValidationErrorSummary({
             <button
               type="button"
               onClick={() => {
-                const target = document.getElementById(
-                  getFieldElementId(issue.path),
-                );
-                if (target) {
-                  target.scrollIntoView({ behavior: "smooth", block: "center" });
-                  target.focus();
+                onSelectIssue?.(issue.path);
+                const focusTarget = () => {
+                  const target = document.getElementById(
+                    getFieldElementId(issue.path),
+                  );
+                  if (target) {
+                    target.scrollIntoView({ behavior: "smooth", block: "center" });
+                    target.focus();
+                  }
+                };
+                if (onSelectIssue) {
+                  window.requestAnimationFrame(focusTarget);
+                } else {
+                  focusTarget();
                 }
               }}
               className="cursor-pointer text-left underline decoration-accent/60 underline-offset-2 hover:text-gold"
             >
-              <span className="font-mono text-gold">{issue.path}</span>:{" "}
-              <span>{issue.message}</span>
+              <span className="font-mono text-gold">
+                {issue.label || issue.path}
+              </span>
+              : <span>{issue.message}</span>
             </button>
           </li>
         ))}

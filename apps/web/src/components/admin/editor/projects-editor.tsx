@@ -292,6 +292,15 @@ export function ProjectsEditor({
       onRequestClose={onRequestClose}
       onKeepEditing={onKeepEditing}
       onConfirmDiscardAndLeave={onConfirmDiscardAndLeave}
+      onSelectIssue={(issuePath) => {
+        const match = issuePath.match(/^projects\.(\d+)(?:\.|$)/);
+        if (match?.[1]) {
+          const idx = Number(match[1]);
+          if (idx >= 0 && idx < projects.length) {
+            setSelectedIndex(idx);
+          }
+        }
+      }}
       closeButtonRef={closeButtonRef}
       titleId={titleId}
     >

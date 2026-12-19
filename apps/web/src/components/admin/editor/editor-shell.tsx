@@ -17,6 +17,7 @@ interface EditorShellProps<T> {
   onRequestClose: () => void;
   onKeepEditing: () => void;
   onConfirmDiscardAndLeave: () => void;
+  onSelectIssue?: (path: string) => void;
   closeButtonRef: React.RefObject<HTMLButtonElement | null>;
   titleId: string;
   children: ReactNode;
@@ -48,6 +49,7 @@ export function EditorShell<T>({
   onRequestClose,
   onKeepEditing,
   onConfirmDiscardAndLeave,
+  onSelectIssue,
   closeButtonRef,
   titleId,
   children,
@@ -214,7 +216,7 @@ export function EditorShell<T>({
             contentKey={contentKey}
             currentVersion={doc.version}
             dirty={doc.dirty}
-            onRestored={doc.reloadLatest}
+            onRestored={doc.reloadAfterRestore}
             onClose={() => setShowHistory(false)}
             onUnauthorized={() => {
               setShowHistory(false);
@@ -329,7 +331,10 @@ export function EditorShell<T>({
               </form>
             )}
 
-            <ValidationErrorSummary issues={doc.issues} />
+            <ValidationErrorSummary
+              issues={doc.issues}
+              onSelectIssue={onSelectIssue}
+            />
 
             {children}
           </>

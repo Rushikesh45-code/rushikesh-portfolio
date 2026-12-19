@@ -95,7 +95,7 @@ async function fetchPortfolioFromApi(
   apiOrigin: string,
 ): Promise<PortfolioContent> {
   const response = await fetch(`${apiOrigin}/api/content`, {
-    next: { revalidate: 60 },
+    next: { revalidate: 60, tags: ["portfolio-content"] },
     signal: AbortSignal.timeout(10_000),
     headers: { Accept: "application/json" },
   });

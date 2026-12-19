@@ -32,7 +32,8 @@ Copy `apps/api/.env.example` to `apps/api/.env` for local overrides (never commi
 | `ALLOWED_ORIGIN` | No | — | Single origin for local dev CORS (e.g. `http://localhost:3000`); ignored in production |
 | `OWNER_PASSWORD_HASH` | No | — | Argon2id PHC hash (`$argon2id$...`); if omitted, login returns `503 AUTH_NOT_CONFIGURED` |
 | `SESSION_SECRET` | Prod if auth enabled | Dev fallback in non-prod | HMAC signing secret for session tokens (minimum 32 characters) |
-| `SITE_ORIGIN` | Prod if auth enabled | — | Public site origin (e.g. `https://rushikesh-portfolio-virid.vercel.app`) for Origin validation |
+| `SITE_ORIGIN` | Prod if auth enabled | — | Public site origin (e.g. `https://rushikesh-portfolio-virid.vercel.app`) for Origin validation and instant refresh |
+| `REVALIDATE_SECRET` | No | — | Shared secret (minimum 32 characters) for instant site refresh; must match the web app's `REVALIDATE_SECRET` |
 | `SESSION_IDLE_MINUTES` | No | `120` | Sliding idle session timeout in minutes |
 | `SESSION_ABSOLUTE_HOURS` | No | `24` | Absolute session lifetime in hours |
 
@@ -71,7 +72,19 @@ Portfolio content is stored as 5 keyed documents in MongoDB (`site`, `projects`,
   npm run seed-content --workspace=@portfolio/api
   ```
   Existing documents are skipped by default; pass `--force` (requires typing `overwrite`) to replace existing documents while preserving revisions.
-- **Website fallback (`apps/web`):** When `API_ORIGIN` is set, `getPortfolioSnapshot()` fetches `${API_ORIGIN}/api/content` server-side (`revalidate: 60`, `10 s` timeout). If the API is asleep or unreachable during a production build or in development, it falls back to `apps/web/content/*.json`. If a production runtime ISR revalidation fails, it throws so Next.js keeps serving the last good static page rather than reverting to older JSON files.
+- **Website fallback (`apps/web`):** When `API_ORIGIN` is set, `getPortfolioSnapshot()` fetches `${API_ORIGIN}/api/content` server-side (`revalidate: 60`, `10 s` timeout, tagged `portfolio-content`). If the API is asleep or unreachable during a production build or in development, it falls back to `apps/web/content/*.json`. If a production runtime ISR revalidation fails, it throws so Next.js keeps serving the last good static page rather than reverting to older JSON files.
+
+## Instant Refresh
+
+When `SITE_ORIGIN` and `REVALIDATE_SECRET` are set on the API, saving or restoring content sends a fire-and-forget `POST ${SITE_ORIGIN}/revalidate` request with `x-revalidate-secret` so the public page updates within a few seconds instead of waiting up to 60 seconds:
+
+1. Generate a random 64-character hex secret:
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+2. Set that exact `REVALIDATE_SECRET` value in both the **Render** dashboard (on `portfolio-api`, alongside `SITE_ORIGIN`) and the **Vercel** project environment variables (`Production`). Never commit the secret.
+3. Redeploy both services so both read the new environment variable.
+4. **Verify:** Sign in to the Admin panel, save a small change, and reload the public page after a few seconds — the update should appear immediately.
 
 ## Running Locally
 

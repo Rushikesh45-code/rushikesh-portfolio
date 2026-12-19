@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
   ApiErrorSchema,
@@ -18,6 +19,7 @@ import { InMemoryContentStore } from "../src/lib/content-store.js";
 import { hashPassword } from "../src/lib/password.js";
 import { seedContent } from "../src/lib/seed-content.js";
 import { InMemorySessionStore } from "../src/lib/session-store.js";
+import { HttpSiteNotifier, type SiteNotifier } from "../src/lib/site-notifier.js";
 
 const silentLogger = pino({ enabled: false });
 const CONTENT_DIR = fileURLToPath(
@@ -42,15 +44,18 @@ describe("content API & seeding", () => {
 
   function buildApp(options: {
     contentStore?: InMemoryContentStore;
+    siteNotifier?: SiteNotifier;
+    logger?: pino.Logger;
     writeRateLimit?: { windowMs?: number; limit?: number };
     now?: () => number;
   } = {}) {
     const contentStore = options.contentStore ?? new InMemoryContentStore();
     const sessionStore = new InMemorySessionStore();
     const app = createApp({
-      logger: silentLogger,
+      logger: options.logger ?? silentLogger,
       contentStore,
       sessionStore,
+      siteNotifier: options.siteNotifier,
       now: options.now,
       writeRateLimit: options.writeRateLimit,
       loginBackoffMs: 0,
@@ -440,5 +445,161 @@ describe("content API & seeding", () => {
 
     const prevRev = await contentStore.getRevision("site", 1);
     expect(prevRev?.data).toEqual({ emptyNested: {}, nested: { innerEmpty: {} } });
+  });
+
+  it("notifies site once on successful PUT and restore, never on error responses, and never leaks secret/URL to logs", async () => {
+    let notifyCount = 0;
+    const recordingNotifier: SiteNotifier = {
+      async notifyContentChanged() {
+        notifyCount += 1;
+      },
+    };
+
+    const { app, contentStore } = buildApp({ siteNotifier: recordingNotifier });
+    await seedContent({ contentDir: path.resolve(CONTENT_DIR), contentStore });
+
+    // 401 unauthenticated -> not called
+    const unauthRes = await request(app)
+      .put("/api/content/technologies")
+      .set("Origin", "http://localhost:3000")
+      .send({ data: { technologies: [] }, expectedVersion: 1 });
+    expect(unauthRes.status).toBe(401);
+    expect(notifyCount).toBe(0);
+
+    const { cookie, csrfToken } = await loginAsOwner(app);
+
+    // 403 missing CSRF -> not called
+    const csrfRes = await request(app)
+      .put("/api/content/technologies")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .send({ data: { technologies: [] }, expectedVersion: 1 });
+    expect(csrfRes.status).toBe(403);
+    expect(notifyCount).toBe(0);
+
+    // 400 validation failure -> not called
+    const badRes = await request(app)
+      .put("/api/content/site")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({ data: { name: "" }, expectedVersion: 1 });
+    expect(badRes.status).toBe(400);
+    expect(notifyCount).toBe(0);
+
+    // 404 unknown key -> not called
+    const missingRes = await request(app)
+      .put("/api/content/nonexistent")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({ data: {}, expectedVersion: 1 });
+    expect(missingRes.status).toBe(404);
+    expect(notifyCount).toBe(0);
+
+    // 409 version conflict -> not called
+    const conflictRes = await request(app)
+      .put("/api/content/technologies")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({
+        data: {
+          technologies: [{ id: "go", name: "Go", category: "languages" }],
+        },
+        expectedVersion: 99,
+      });
+    expect(conflictRes.status).toBe(409);
+    expect(notifyCount).toBe(0);
+
+    // Successful PUT -> called once
+    const okPut = await request(app)
+      .put("/api/content/technologies")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({
+        data: {
+          technologies: [{ id: "go", name: "Go", category: "languages" }],
+        },
+        expectedVersion: 1,
+      });
+    expect(okPut.status).toBe(200);
+    expect(notifyCount).toBe(1);
+
+    // Successful POST restore -> called once more (total 2)
+    const okRestore = await request(app)
+      .post("/api/content/technologies/restore")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({ version: 1, expectedVersion: 2 });
+    expect(okRestore.status).toBe(200);
+    expect(notifyCount).toBe(2);
+  });
+
+  it("does not fail content write or log secrets/URLs when the site notifier fails", async () => {
+    const logLines: string[] = [];
+    const logStream = new Writable({
+      write(chunk, _encoding, callback) {
+        logLines.push(chunk.toString());
+        callback();
+      },
+    });
+    const capturedLogger = pino({ level: "info" }, logStream);
+
+    const secretMarker = `secret-${randomBytes(24).toString("hex")}`;
+    const originMarker = "https://private-revalidate-host.example.invalid";
+
+    const failingHttpNotifier = new HttpSiteNotifier({
+      siteOrigin: originMarker,
+      revalidateSecret: secretMarker,
+      logger: capturedLogger,
+      fetchImpl: async () =>
+        new Response("Forbidden", { status: 502 }),
+    });
+
+    const { app, contentStore } = buildApp({
+      siteNotifier: failingHttpNotifier,
+      logger: capturedLogger,
+    });
+    await seedContent({ contentDir: path.resolve(CONTENT_DIR), contentStore });
+    const { cookie, csrfToken } = await loginAsOwner(app);
+
+    const putRes = await request(app)
+      .put("/api/content/technologies")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({
+        data: {
+          technologies: [{ id: "go", name: "Go", category: "languages" }],
+        },
+        expectedVersion: 1,
+      });
+
+    expect(putRes.status).toBe(200);
+    expect(ContentWriteResponseSchema.parse(putRes.body).version).toBe(2);
+
+    // Wait a tick for fire-and-forget notification promise to settle.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    // Also test rejected fetch exception logging.
+    const errorNotifier = new HttpSiteNotifier({
+      siteOrigin: originMarker,
+      revalidateSecret: secretMarker,
+      logger: capturedLogger,
+      fetchImpl: async () => {
+        throw new TypeError(`fetch failed for ${originMarker}/revalidate`);
+      },
+    });
+    await errorNotifier.notifyContentChanged();
+
+    const joinedLogs = logLines.join("\n");
+    expect(joinedLogs).toContain("content.revalidate.failed");
+    expect(joinedLogs).toContain("502");
+    expect(joinedLogs).toContain("TypeError");
+    expect(joinedLogs).not.toContain(secretMarker);
+    expect(joinedLogs).not.toContain(originMarker);
   });
 });

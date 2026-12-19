@@ -14,14 +14,23 @@ import {
 import { createPortal } from "react-dom";
 import type { ApiErrorKind } from "@/lib/api-client";
 import { useAdmin } from "./admin-provider";
+import { CertificatesEditor } from "./editor/certificates-editor";
+import { EducationEditor } from "./editor/education-editor";
 import { ProjectsEditor } from "./editor/projects-editor";
 import { SiteEditor } from "./editor/site-editor";
+import { TechnologiesEditor } from "./editor/technologies-editor";
 
 interface AdminPanelProps {
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }
 
-type AdminView = "menu" | "site" | "projects";
+type AdminView =
+  | "menu"
+  | "site"
+  | "projects"
+  | "certificates"
+  | "technologies"
+  | "education";
 type PendingLeaveAction = "back" | "close" | null;
 
 const FOCUSABLE_SELECTOR = [
@@ -35,12 +44,12 @@ const FOCUSABLE_SELECTOR = [
 
 const SECTION_ROWS: ReadonlyArray<{
   label: string;
-  view?: "site" | "projects";
+  view: Exclude<AdminView, "menu">;
 }> = [
   { label: "Projects", view: "projects" },
-  { label: "Certificates" },
-  { label: "Skills" },
-  { label: "Journey" },
+  { label: "Certificates", view: "certificates" },
+  { label: "Skills", view: "technologies" },
+  { label: "Journey", view: "education" },
   { label: "Site text", view: "site" },
 ];
 
@@ -358,6 +367,45 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
               />
             )}
 
+            {isEditing && activeView === "certificates" && (
+              <CertificatesEditor
+                discardConfirmOpen={pendingLeave !== null}
+                onDirtyChange={setEditorDirty}
+                onRequestBack={() => requestLeave("back")}
+                onRequestClose={() => requestLeave("close")}
+                onKeepEditing={() => setPendingLeave(null)}
+                onConfirmDiscardAndLeave={confirmDiscardAndLeave}
+                closeButtonRef={closeButtonRef}
+                titleId={titleId}
+              />
+            )}
+
+            {isEditing && activeView === "technologies" && (
+              <TechnologiesEditor
+                discardConfirmOpen={pendingLeave !== null}
+                onDirtyChange={setEditorDirty}
+                onRequestBack={() => requestLeave("back")}
+                onRequestClose={() => requestLeave("close")}
+                onKeepEditing={() => setPendingLeave(null)}
+                onConfirmDiscardAndLeave={confirmDiscardAndLeave}
+                closeButtonRef={closeButtonRef}
+                titleId={titleId}
+              />
+            )}
+
+            {isEditing && activeView === "education" && (
+              <EducationEditor
+                discardConfirmOpen={pendingLeave !== null}
+                onDirtyChange={setEditorDirty}
+                onRequestBack={() => requestLeave("back")}
+                onRequestClose={() => requestLeave("close")}
+                onKeepEditing={() => setPendingLeave(null)}
+                onConfirmDiscardAndLeave={confirmDiscardAndLeave}
+                closeButtonRef={closeButtonRef}
+                titleId={titleId}
+              />
+            )}
+
             {!isEditing && (
               <>
                 <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
@@ -541,34 +589,16 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
                       >
                         {SECTION_ROWS.map((section) => (
                           <li key={section.label}>
-                            {section.view ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const targetView = section.view;
-                                  if (targetView) {
-                                    setActiveView(targetView);
-                                  }
-                                }}
-                                className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface hover:text-gold"
-                              >
-                                <span>{section.label}</span>
-                                <span className="font-mono text-[11px] uppercase tracking-wider text-gold">
-                                  Edit &rarr;
-                                </span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled
-                                className="flex w-full cursor-not-allowed items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text/90 opacity-85"
-                              >
-                                <span>{section.label}</span>
-                                <span className="font-mono text-[11px] text-muted">
-                                  Editing arrives in the next update
-                                </span>
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => setActiveView(section.view)}
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface hover:text-gold"
+                            >
+                              <span>{section.label}</span>
+                              <span className="font-mono text-[11px] uppercase tracking-wider text-gold">
+                                Edit &rarr;
+                              </span>
+                            </button>
                           </li>
                         ))}
                       </ul>

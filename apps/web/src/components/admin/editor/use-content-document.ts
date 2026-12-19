@@ -26,6 +26,9 @@ export interface UseContentDocumentOptions<T> {
   normalize?: (value: T) => T;
 }
 
+const SAVED_REFRESH_MESSAGE =
+  "Saved. The public site refreshes within a few seconds (up to a minute if instant refresh is not set up).";
+
 function getSaveErrorText(kind: ApiErrorKind): string {
   switch (kind) {
     case "bad_request":
@@ -153,7 +156,7 @@ export function useContentDocument<T>(
       const validated = schema.safeParse(candidate);
 
       if (!validated.success) {
-        setIssues(toFieldIssues(validated.error.issues));
+        setIssues(toFieldIssues(validated.error.issues, candidate));
         setSaveErrorMessage("Fix the validation errors before saving.");
         setSavedMessage(null);
         return;
@@ -183,12 +186,12 @@ export function useContentDocument<T>(
           setVersion(res.data.version);
           setUpdatedAt(res.data.updatedAt);
           setSessionExpiredForSave(false);
-          setSavedMessage("Saved. The public site updates within about a minute.");
+          setSavedMessage(SAVED_REFRESH_MESSAGE);
           return;
         }
 
         if (res.kind === "validation_failed") {
-          setIssues(toFieldIssues(res.details ?? []));
+          setIssues(toFieldIssues(res.details ?? [], candidate));
           setSaveErrorMessage("Server validation failed. Check the fields below.");
           return;
         }
@@ -240,6 +243,11 @@ export function useContentDocument<T>(
     await load();
   }, [load]);
 
+  const reloadAfterRestore = useCallback(async () => {
+    await load();
+    setSavedMessage(SAVED_REFRESH_MESSAGE);
+  }, [load]);
+
   const statusChip: EditorStatusChip = useMemo(() => {
     if (saving) return "Saving...";
     if (
@@ -288,5 +296,6 @@ export function useContentDocument<T>(
     dismissConflict,
     markSessionExpired,
     reloadLatest,
+    reloadAfterRestore,
   };
 }
