@@ -18,7 +18,7 @@
     "typecheck": "npm run typecheck --workspace=@portfolio/shared && npm run typecheck --workspace=@portfolio/api && npm run typecheck --workspace=@portfolio/web && npm run typecheck:scripts",
     "typecheck:scripts": "tsc -p scripts/tsconfig.json",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspace=@portfolio/api",
+    "test": "npm run test --workspaces --if-present",
     "content:check": "npm run build --workspace=@portfolio/shared && tsx scripts/check-content.ts"
   },
   "devDependencies": {

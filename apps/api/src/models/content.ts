@@ -43,6 +43,7 @@ const contentDocumentSchema = new Schema<ContentDocumentDoc>(
   },
   {
     versionKey: false,
+    minimize: false,
   },
 );
 
@@ -67,6 +68,7 @@ const contentRevisionSchema = new Schema<ContentRevisionDoc>(
   },
   {
     versionKey: false,
+    minimize: false,
   },
 );
 

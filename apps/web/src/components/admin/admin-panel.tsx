@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -13,10 +14,15 @@ import {
 import { createPortal } from "react-dom";
 import type { ApiErrorKind } from "@/lib/api-client";
 import { useAdmin } from "./admin-provider";
+import { ProjectsEditor } from "./editor/projects-editor";
+import { SiteEditor } from "./editor/site-editor";
 
 interface AdminPanelProps {
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }
+
+type AdminView = "menu" | "site" | "projects";
+type PendingLeaveAction = "back" | "close" | null;
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -27,13 +33,16 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 
-const EDITABLE_SECTIONS = [
-  "Projects",
-  "Certificates",
-  "Skills",
-  "Journey",
-  "Site text",
-] as const;
+const SECTION_ROWS: ReadonlyArray<{
+  label: string;
+  view?: "site" | "projects";
+}> = [
+  { label: "Projects", view: "projects" },
+  { label: "Certificates" },
+  { label: "Skills" },
+  { label: "Journey" },
+  { label: "Site text", view: "site" },
+];
 
 const emptySubscribe = () => () => {};
 const getClientMounted = () => true;
@@ -112,6 +121,48 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
 
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [activeView, setActiveView] = useState<AdminView>("menu");
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<PendingLeaveAction>(null);
+
+  const isEditing = status === "owner" && activeView !== "menu";
+
+  const requestLeave = useCallback(
+    (action: "back" | "close") => {
+      if (isEditing && editorDirty) {
+        setPendingLeave(action);
+        return;
+      }
+      setPendingLeave(null);
+      setEditorDirty(false);
+      if (action === "back") {
+        setActiveView("menu");
+      } else {
+        setActiveView("menu");
+        close();
+      }
+    },
+    [close, editorDirty, isEditing],
+  );
+
+  const confirmDiscardAndLeave = useCallback(() => {
+    const action = pendingLeave;
+    setPendingLeave(null);
+    setEditorDirty(false);
+    setActiveView("menu");
+    if (action === "close") {
+      close();
+    }
+  }, [close, pendingLeave]);
+
+  // Reset editor view when signed out.
+  useEffect(() => {
+    if (status !== "owner") {
+      setActiveView("menu");
+      setEditorDirty(false);
+      setPendingLeave(null);
+    }
+  }, [status]);
 
   // Lock page scroll without layout shift while modal is open.
   useEffect(() => {
@@ -149,6 +200,9 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
       wasOpenRef.current = false;
       setPassword("");
       setShowPassword(false);
+      setActiveView("menu");
+      setEditorDirty(false);
+      setPendingLeave(null);
       returnFocusRef.current?.focus();
     }
 
@@ -164,7 +218,11 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        close();
+        if (pendingLeave !== null) {
+          setPendingLeave(null);
+          return;
+        }
+        requestLeave("close");
         return;
       }
 
@@ -209,7 +267,7 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, close]);
+  }, [isOpen, pendingLeave, requestLeave]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -223,6 +281,9 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
   }
 
   const errorMessage = getSignInErrorMessage(signInError);
+  const dialogSizeClasses = isEditing
+    ? "h-dvh max-h-dvh w-screen rounded-none md:h-[90svh] md:max-h-[90svh] md:w-[94vw] md:max-w-[960px] md:rounded-md"
+    : "max-h-[85svh] w-full max-w-lg rounded-md";
 
   return createPortal(
     <AnimatePresence>
@@ -235,10 +296,12 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
           transition={{ duration: prefersReducedMotion ? 0.12 : 0.2 }}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
-              close();
+              requestLeave("close");
             }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          className={`fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs ${
+            isEditing ? "p-0 md:p-4" : "p-4"
+          }`}
         >
           <motion.div
             ref={dialogRef}
@@ -267,220 +330,271 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
               duration: prefersReducedMotion ? 0.12 : 0.22,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="relative flex max-h-[85svh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-border border-t-2 border-t-accent bg-surface text-text shadow-2xl"
+            className={`relative flex flex-col overflow-hidden border border-border border-t-2 border-t-accent bg-surface text-text shadow-2xl ${dialogSizeClasses}`}
           >
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
-              <div className="space-y-0.5">
-                <span className="block font-mono text-[11px] uppercase tracking-[0.14em] text-gold">
-                  Site control
-                </span>
-                <h2
-                  id={titleId}
-                  className="font-heading text-2xl font-bold uppercase tracking-wide text-text sm:text-3xl"
-                >
-                  Admin
-                </h2>
-              </div>
+            {isEditing && activeView === "site" && (
+              <SiteEditor
+                discardConfirmOpen={pendingLeave !== null}
+                onDirtyChange={setEditorDirty}
+                onRequestBack={() => requestLeave("back")}
+                onRequestClose={() => requestLeave("close")}
+                onKeepEditing={() => setPendingLeave(null)}
+                onConfirmDiscardAndLeave={confirmDiscardAndLeave}
+                closeButtonRef={closeButtonRef}
+                titleId={titleId}
+              />
+            )}
 
-              <button
-                ref={closeButtonRef}
-                type="button"
-                onClick={close}
-                aria-label="Close admin panel"
-                className="shrink-0 cursor-pointer rounded-sm border border-border bg-bg px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-muted transition-colors hover:border-gold/60 hover:text-text"
-              >
-                Close
-              </button>
-            </div>
+            {isEditing && activeView === "projects" && (
+              <ProjectsEditor
+                discardConfirmOpen={pendingLeave !== null}
+                onDirtyChange={setEditorDirty}
+                onRequestBack={() => requestLeave("back")}
+                onRequestClose={() => requestLeave("close")}
+                onKeepEditing={() => setPendingLeave(null)}
+                onConfirmDiscardAndLeave={confirmDiscardAndLeave}
+                closeButtonRef={closeButtonRef}
+                titleId={titleId}
+              />
+            )}
 
-            <div className="modal-scrollbar flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
-              {status === "checking" && (
-                <div className="space-y-2 rounded-sm border border-border bg-bg/70 p-4">
-                  <p className="font-mono text-xs uppercase tracking-wider text-text">
-                    Checking session...
-                  </p>
-                  {slowHint && (
-                    <p className="text-xs leading-relaxed text-muted">
-                      The server may be waking up. This can take up to a minute.
-                    </p>
-                  )}
-                </div>
-              )}
+            {!isEditing && (
+              <>
+                <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+                  <div className="space-y-0.5">
+                    <span className="block font-mono text-[11px] uppercase tracking-[0.14em] text-gold">
+                      Site control
+                    </span>
+                    <h2
+                      id={titleId}
+                      className="font-heading text-2xl font-bold uppercase tracking-wide text-text sm:text-3xl"
+                    >
+                      Admin
+                    </h2>
+                  </div>
 
-              {status === "error" && (
-                <div className="space-y-4 rounded-sm border border-border bg-bg/70 p-4">
-                  <p className="text-sm text-text">
-                    Can&apos;t reach the server right now.
-                  </p>
                   <button
+                    ref={closeButtonRef}
                     type="button"
-                    onClick={() => void retry()}
-                    className="cursor-pointer rounded-sm border border-gold/50 bg-surface px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-gold transition-colors hover:border-gold hover:text-text"
+                    onClick={() => requestLeave("close")}
+                    aria-label="Close admin panel"
+                    className="shrink-0 cursor-pointer rounded-sm border border-border bg-bg px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-muted transition-colors hover:border-gold/60 hover:text-text"
                   >
-                    Retry
+                    Close
                   </button>
                 </div>
-              )}
 
-              {(status === "visitor" || status === "idle") && (
-                <>
-                  <div className="space-y-2">
-                    <p className="text-sm leading-relaxed text-muted">
-                      You are viewing the read-only panel. Only the site owner
-                      can edit.
-                    </p>
-                    {sessionExpiredNote && (
-                      <p
-                        role="status"
-                        className="rounded-sm border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-gold"
-                      >
-                        Your session expired. Please sign in again.
+                <div className="modal-scrollbar flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+                  {status === "checking" && (
+                    <div className="space-y-2 rounded-sm border border-border bg-bg/70 p-4">
+                      <p className="font-mono text-xs uppercase tracking-wider text-text">
+                        Checking session...
                       </p>
-                    )}
-                    {signOutFailedNote && (
-                      <p
-                        role="status"
-                        className="rounded-sm border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-text"
-                      >
-                        Sign-out request failed; close this tab to be safe.
-                      </p>
-                    )}
-                  </div>
-
-                  <ul
-                    aria-label="Admin sections"
-                    className="divide-y divide-border rounded-sm border border-border bg-bg/60"
-                  >
-                    {EDITABLE_SECTIONS.map((sectionName) => (
-                      <li key={sectionName}>
-                        <button
-                          type="button"
-                          disabled
-                          className="flex w-full cursor-not-allowed items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-muted/85 opacity-75"
-                        >
-                          <span>{sectionName}</span>
-                          <LockIcon />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <form
-                    onSubmit={handleSubmit}
-                    className="space-y-3 border-t border-border pt-4"
-                  >
-                    <h3 className="font-mono text-xs uppercase tracking-widest text-gold">
-                      Owner sign in
-                    </h3>
-
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor={passwordInputId}
-                        className="block font-mono text-xs uppercase tracking-wider text-muted"
-                      >
-                        Password
-                      </label>
-                      <div className="flex items-stretch gap-2">
-                        <input
-                          id={passwordInputId}
-                          type={showPassword ? "text" : "password"}
-                          name="password"
-                          autoComplete="current-password"
-                          maxLength={200}
-                          required
-                          disabled={isSubmitting}
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                          className="min-w-0 flex-1 rounded-sm border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-muted/60 focus:border-gold focus:outline-none disabled:opacity-60"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={
-                            showPassword ? "Hide password" : "Show password"
-                          }
-                          aria-pressed={showPassword}
-                          disabled={isSubmitting}
-                          className="shrink-0 cursor-pointer rounded-sm border border-border bg-bg px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-muted transition-colors hover:border-gold/60 hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {showPassword ? "Hide" : "Show"}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="cursor-pointer rounded-sm border border-accent/60 bg-accent/15 px-4 py-2 font-mono text-xs uppercase tracking-wider text-text transition-colors hover:border-accent hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {isSubmitting ? "Signing in..." : "Sign in"}
-                      </button>
-
-                      {isSubmitting && slowHint && (
-                        <span className="text-xs text-muted">
+                      {slowHint && (
+                        <p className="text-xs leading-relaxed text-muted">
                           The server may be waking up. This can take up to a
                           minute.
-                        </span>
+                        </p>
                       )}
                     </div>
+                  )}
 
-                    <div
-                      aria-live="polite"
-                      className="min-h-5 text-xs text-accent"
-                    >
-                      {errorMessage}
+                  {status === "error" && (
+                    <div className="space-y-4 rounded-sm border border-border bg-bg/70 p-4">
+                      <p className="text-sm text-text">
+                        Can&apos;t reach the server right now.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void retry()}
+                        className="cursor-pointer rounded-sm border border-gold/50 bg-surface px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-gold transition-colors hover:border-gold hover:text-text"
+                      >
+                        Retry
+                      </button>
                     </div>
-                  </form>
-                </>
-              )}
+                  )}
 
-              {status === "owner" && (
-                <>
-                  <p className="rounded-sm border border-gold/40 bg-gold/10 px-3.5 py-2.5 font-mono text-xs uppercase tracking-wider text-gold">
-                    Signed in as owner.
-                  </p>
+                  {(status === "visitor" || status === "idle") && (
+                    <>
+                      <div className="space-y-2">
+                        <p className="text-sm leading-relaxed text-muted">
+                          You are viewing the read-only panel. Only the site
+                          owner can edit.
+                        </p>
+                        {sessionExpiredNote && (
+                          <p
+                            role="status"
+                            className="rounded-sm border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-gold"
+                          >
+                            Your session expired. Please sign in again.
+                          </p>
+                        )}
+                        {signOutFailedNote && (
+                          <p
+                            role="status"
+                            className="rounded-sm border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-text"
+                          >
+                            Sign-out request failed; close this tab to be safe.
+                          </p>
+                        )}
+                      </div>
 
-                  <ul
-                    aria-label="Admin sections"
-                    className="divide-y divide-border rounded-sm border border-border bg-bg/60"
-                  >
-                    {EDITABLE_SECTIONS.map((sectionName) => (
-                      <li key={sectionName}>
+                      <ul
+                        aria-label="Admin sections"
+                        className="divide-y divide-border rounded-sm border border-border bg-bg/60"
+                      >
+                        {SECTION_ROWS.map((section) => (
+                          <li key={section.label}>
+                            <button
+                              type="button"
+                              disabled
+                              className="flex w-full cursor-not-allowed items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-muted/85 opacity-75"
+                            >
+                              <span>{section.label}</span>
+                              <LockIcon />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <form
+                        onSubmit={handleSubmit}
+                        className="space-y-3 border-t border-border pt-4"
+                      >
+                        <h3 className="font-mono text-xs uppercase tracking-widest text-gold">
+                          Owner sign in
+                        </h3>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={passwordInputId}
+                            className="block font-mono text-xs uppercase tracking-wider text-muted"
+                          >
+                            Password
+                          </label>
+                          <div className="flex items-stretch gap-2">
+                            <input
+                              id={passwordInputId}
+                              type={showPassword ? "text" : "password"}
+                              name="password"
+                              autoComplete="current-password"
+                              maxLength={200}
+                              required
+                              disabled={isSubmitting}
+                              value={password}
+                              onChange={(event) =>
+                                setPassword(event.target.value)
+                              }
+                              className="min-w-0 flex-1 rounded-sm border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-muted/60 focus:border-gold focus:outline-none disabled:opacity-60"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((prev) => !prev)}
+                              aria-label={
+                                showPassword ? "Hide password" : "Show password"
+                              }
+                              aria-pressed={showPassword}
+                              disabled={isSubmitting}
+                              className="shrink-0 cursor-pointer rounded-sm border border-border bg-bg px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-muted transition-colors hover:border-gold/60 hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {showPassword ? "Hide" : "Show"}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="cursor-pointer rounded-sm border border-accent/60 bg-accent/15 px-4 py-2 font-mono text-xs uppercase tracking-wider text-text transition-colors hover:border-accent hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {isSubmitting ? "Signing in..." : "Sign in"}
+                          </button>
+
+                          {isSubmitting && slowHint && (
+                            <span className="text-xs text-muted">
+                              The server may be waking up. This can take up to a
+                              minute.
+                            </span>
+                          )}
+                        </div>
+
+                        <div
+                          aria-live="polite"
+                          className="min-h-5 text-xs text-accent"
+                        >
+                          {errorMessage}
+                        </div>
+                      </form>
+                    </>
+                  )}
+
+                  {status === "owner" && (
+                    <>
+                      <p className="rounded-sm border border-gold/40 bg-gold/10 px-3.5 py-2.5 font-mono text-xs uppercase tracking-wider text-gold">
+                        Signed in as owner.
+                      </p>
+
+                      <ul
+                        aria-label="Admin sections"
+                        className="divide-y divide-border rounded-sm border border-border bg-bg/60"
+                      >
+                        {SECTION_ROWS.map((section) => (
+                          <li key={section.label}>
+                            {section.view ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const targetView = section.view;
+                                  if (targetView) {
+                                    setActiveView(targetView);
+                                  }
+                                }}
+                                className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface hover:text-gold"
+                              >
+                                <span>{section.label}</span>
+                                <span className="font-mono text-[11px] uppercase tracking-wider text-gold">
+                                  Edit &rarr;
+                                </span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled
+                                className="flex w-full cursor-not-allowed items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text/90 opacity-85"
+                              >
+                                <span>{section.label}</span>
+                                <span className="font-mono text-[11px] text-muted">
+                                  Editing arrives in the next update
+                                </span>
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
                         <button
                           type="button"
-                          disabled
-                          className="flex w-full cursor-not-allowed items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text/90 opacity-85"
+                          disabled={isSubmitting}
+                          onClick={() => void signOut()}
+                          className="cursor-pointer rounded-sm border border-border bg-bg px-4 py-2 font-mono text-xs uppercase tracking-wider text-text transition-colors hover:border-gold/60 hover:text-gold disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          <span>{sectionName}</span>
-                          <span className="font-mono text-[11px] text-muted">
-                            Editing arrives in the next update
-                          </span>
+                          {isSubmitting ? "Signing out..." : "Sign out"}
                         </button>
-                      </li>
-                    ))}
-                  </ul>
 
-                  <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => void signOut()}
-                      className="cursor-pointer rounded-sm border border-border bg-bg px-4 py-2 font-mono text-xs uppercase tracking-wider text-text transition-colors hover:border-gold/60 hover:text-gold disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {isSubmitting ? "Signing out..." : "Sign out"}
-                    </button>
-
-                    {isSubmitting && slowHint && (
-                      <span className="text-xs text-muted">
-                        The server may be waking up. This can take up to a
-                        minute.
-                      </span>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
+                        {isSubmitting && slowHint && (
+                          <span className="text-xs text-muted">
+                            The server may be waking up. This can take up to a
+                            minute.
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </motion.div>
         </motion.div>
       )}

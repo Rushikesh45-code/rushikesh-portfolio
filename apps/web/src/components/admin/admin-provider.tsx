@@ -15,6 +15,7 @@ import {
   login,
   logout,
   type ApiErrorKind,
+  type ApiResult,
 } from "@/lib/api-client";
 
 export type AdminStatus = "idle" | "checking" | "visitor" | "owner" | "error";
@@ -31,8 +32,10 @@ interface AdminContextValue {
   open: () => void;
   close: () => void;
   signIn: (password: string) => Promise<boolean>;
+  reauthenticate: (password: string) => Promise<ApiResult<string>>;
   signOut: () => Promise<void>;
   retry: () => Promise<void>;
+  trackSlowRequest: <T>(operation: () => Promise<T>) => Promise<T>;
 }
 
 const SLOW_HINT_DELAY_MS = 4000;
@@ -57,20 +60,39 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const slowTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+  const activeSlowCountRef = useRef(0);
 
   const startSlowTimer = useCallback(() => {
-    clearTimeout(slowTimerRef.current);
-    setSlowHint(false);
-    slowTimerRef.current = setTimeout(() => {
-      setSlowHint(true);
-    }, SLOW_HINT_DELAY_MS);
+    activeSlowCountRef.current += 1;
+    if (activeSlowCountRef.current === 1) {
+      clearTimeout(slowTimerRef.current);
+      setSlowHint(false);
+      slowTimerRef.current = setTimeout(() => {
+        setSlowHint(true);
+      }, SLOW_HINT_DELAY_MS);
+    }
   }, []);
 
   const stopSlowTimer = useCallback(() => {
-    clearTimeout(slowTimerRef.current);
-    slowTimerRef.current = undefined;
-    setSlowHint(false);
+    activeSlowCountRef.current = Math.max(0, activeSlowCountRef.current - 1);
+    if (activeSlowCountRef.current === 0) {
+      clearTimeout(slowTimerRef.current);
+      slowTimerRef.current = undefined;
+      setSlowHint(false);
+    }
   }, []);
+
+  const trackSlowRequest = useCallback(
+    async <T,>(operation: () => Promise<T>): Promise<T> => {
+      startSlowTimer();
+      try {
+        return await operation();
+      } finally {
+        stopSlowTimer();
+      }
+    },
+    [startSlowTimer, stopSlowTimer],
+  );
 
   useEffect(() => {
     return () => {
@@ -131,12 +153,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     await checkSession();
   }, [checkSession]);
 
-  const signIn = useCallback(
-    async (password: string): Promise<boolean> => {
-      if (isSubmitting) {
-        return false;
-      }
-
+  const reauthenticate = useCallback(
+    async (password: string): Promise<ApiResult<string>> => {
       setIsSubmitting(true);
       setSignInError(null);
       setSessionExpiredNote(false);
@@ -149,18 +167,29 @@ export function AdminProvider({ children }: { children: ReactNode }) {
           wasOwnerRef.current = true;
           setCsrfToken(result.data.csrfToken);
           setStatus("owner");
-          return true;
+          return { ok: true, data: result.data.csrfToken };
         }
 
         const errKind: ApiErrorKind = result.ok ? "unexpected" : result.kind;
         setSignInError(errKind);
-        return false;
+        return { ok: false, kind: errKind };
       } finally {
         setIsSubmitting(false);
         stopSlowTimer();
       }
     },
-    [isSubmitting, startSlowTimer, stopSlowTimer],
+    [startSlowTimer, stopSlowTimer],
+  );
+
+  const signIn = useCallback(
+    async (password: string): Promise<boolean> => {
+      if (isSubmitting) {
+        return false;
+      }
+      const result = await reauthenticate(password);
+      return result.ok;
+    },
+    [isSubmitting, reauthenticate],
   );
 
   const signOut = useCallback(async () => {
@@ -180,7 +209,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       setCsrfToken(null);
       setStatus("visitor");
 
-      if (!result.ok && (result.kind === "network" || result.kind === "timeout")) {
+      if (
+        !result.ok &&
+        (result.kind === "network" || result.kind === "timeout")
+      ) {
         setSignOutFailedNote(true);
       }
     } finally {
@@ -202,8 +234,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       open,
       close,
       signIn,
+      reauthenticate,
       signOut,
       retry,
+      trackSlowRequest,
     }),
     [
       status,
@@ -217,8 +251,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       open,
       close,
       signIn,
+      reauthenticate,
       signOut,
       retry,
+      trackSlowRequest,
     ],
   );
 

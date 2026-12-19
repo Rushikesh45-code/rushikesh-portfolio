@@ -420,4 +420,25 @@ describe("content API & seeding", () => {
     expect(limited.status).toBe(429);
     expect(ApiErrorSchema.parse(limited.body).error.code).toBe("RATE_LIMITED");
   });
+
+  it("preserves empty objects inside stored content data across write, read, and revision round trips", async () => {
+    const contentStore = new InMemoryContentStore();
+    await contentStore.seedIfMissing("site", { emptyNested: {}, nested: { innerEmpty: {} } });
+
+    const initial = await contentStore.get("site");
+    expect(initial?.data).toEqual({ emptyNested: {}, nested: { innerEmpty: {} } });
+
+    const replaced = await contentStore.replace(
+      "site",
+      { updatedEmpty: {} },
+      1,
+    );
+    expect(replaced.ok).toBe(true);
+
+    const afterRead = await contentStore.get("site");
+    expect(afterRead?.data).toEqual({ updatedEmpty: {} });
+
+    const prevRev = await contentStore.getRevision("site", 1);
+    expect(prevRev?.data).toEqual({ emptyNested: {}, nested: { innerEmpty: {} } });
+  });
 });

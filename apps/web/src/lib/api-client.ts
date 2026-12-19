@@ -1,8 +1,18 @@
 import {
   ApiErrorSchema,
   AuthMeResponseSchema,
+  ContentDocumentResponseSchema,
+  ContentRestoreRequestSchema,
+  ContentRevisionListSchema,
+  ContentWriteRequestSchema,
+  ContentWriteResponseSchema,
   LoginRequestSchema,
+  type ApiErrorDetail,
   type AuthMeResponse,
+  type ContentDocumentResponse,
+  type ContentKey,
+  type ContentRevisionList,
+  type ContentWriteResponse,
 } from "@portfolio/shared";
 import type { ZodType } from "zod";
 
@@ -13,13 +23,21 @@ export type ApiErrorKind =
   | "rate_limited"
   | "not_configured"
   | "bad_request"
+  | "validation_failed"
+  | "conflict"
+  | "not_found"
   | "network"
   | "timeout"
   | "unexpected";
 
 export type ApiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; kind: ApiErrorKind };
+  | {
+      ok: false;
+      kind: ApiErrorKind;
+      details?: ApiErrorDetail[];
+      currentVersion?: number;
+    };
 
 function mapApiErrorKind(status: number, code: string): ApiErrorKind {
   switch (code) {
@@ -31,6 +49,12 @@ function mapApiErrorKind(status: number, code: string): ApiErrorKind {
       return "rate_limited";
     case "AUTH_NOT_CONFIGURED":
       return "not_configured";
+    case "VALIDATION_FAILED":
+      return "validation_failed";
+    case "VERSION_CONFLICT":
+      return "conflict";
+    case "NOT_FOUND":
+      return "not_found";
     case "BAD_REQUEST":
     case "CSRF_FAILED":
     case "BAD_ORIGIN":
@@ -38,6 +62,8 @@ function mapApiErrorKind(status: number, code: string): ApiErrorKind {
   }
 
   if (status === 401) return "unauthorized";
+  if (status === 404) return "not_found";
+  if (status === 409) return "conflict";
   if (status === 429) return "rate_limited";
   if (status === 503) return "not_configured";
   if (status === 400 || status === 403) return "bad_request";
@@ -48,7 +74,7 @@ function mapApiErrorKind(status: number, code: string): ApiErrorKind {
 async function requestJson<T>(
   url: string,
   options: {
-    method: "GET" | "POST";
+    method: "GET" | "POST" | "PUT";
     body?: unknown;
     headers?: Record<string, string>;
   },
@@ -99,6 +125,8 @@ async function requestJson<T>(
     return {
       ok: false,
       kind: mapApiErrorKind(response.status, parsedError.data.error.code),
+      details: parsedError.data.error.details,
+      currentVersion: parsedError.data.error.currentVersion,
     };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
@@ -145,5 +173,75 @@ export async function logout(
       headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
     },
     AuthMeResponseSchema,
+  );
+}
+
+export async function getContentDocument(
+  key: ContentKey,
+): Promise<ApiResult<ContentDocumentResponse>> {
+  return requestJson(
+    `/api/content/${encodeURIComponent(key)}`,
+    { method: "GET" },
+    ContentDocumentResponseSchema,
+  );
+}
+
+export async function putContentDocument(
+  key: ContentKey,
+  data: unknown,
+  expectedVersion: number,
+  csrfToken: string,
+): Promise<ApiResult<ContentWriteResponse>> {
+  const validated = ContentWriteRequestSchema.safeParse({
+    data,
+    expectedVersion,
+  });
+  if (!validated.success) {
+    return { ok: false, kind: "bad_request" };
+  }
+
+  return requestJson(
+    `/api/content/${encodeURIComponent(key)}`,
+    {
+      method: "PUT",
+      headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
+      body: validated.data,
+    },
+    ContentWriteResponseSchema,
+  );
+}
+
+export async function listRevisions(
+  key: ContentKey,
+): Promise<ApiResult<ContentRevisionList>> {
+  return requestJson(
+    `/api/content/${encodeURIComponent(key)}/revisions`,
+    { method: "GET" },
+    ContentRevisionListSchema,
+  );
+}
+
+export async function restoreRevision(
+  key: ContentKey,
+  version: number,
+  expectedVersion: number,
+  csrfToken: string,
+): Promise<ApiResult<ContentWriteResponse>> {
+  const validated = ContentRestoreRequestSchema.safeParse({
+    version,
+    expectedVersion,
+  });
+  if (!validated.success) {
+    return { ok: false, kind: "bad_request" };
+  }
+
+  return requestJson(
+    `/api/content/${encodeURIComponent(key)}/restore`,
+    {
+      method: "POST",
+      headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
+      body: validated.data,
+    },
+    ContentWriteResponseSchema,
   );
 }
