@@ -2,7 +2,7 @@
 
 Backend API foundation for the Rushikesh Shedage portfolio monorepo (`Express 5` + `Mongoose` + `Zod` + `Pino`).
 
-Currently exposes health and readiness endpoints only (`/api/health` and `/api/ready`). Authentication, admin workflows, and feature endpoints are added in later phases.
+Currently exposes health, readiness, and single-owner authentication endpoints. Admin UI and feature endpoints are added in later phases.
 
 ## Scripts
 
@@ -15,10 +15,11 @@ Run from `apps/api` or via workspace flags from the repository root:
 | `start` | `node dist/index.js` | Run compiled production server |
 | `typecheck` | `tsc --noEmit` | Run strict TypeScript type-check |
 | `test` | `vitest run` | Run Vitest + Supertest suite (no live MongoDB required) |
+| `hash-password` | `tsx scripts/hash-password.ts` | Prompt for a password on stdin and output an Argon2id PHC hash |
 
 ## Environment Variables
 
-Copy `apps/api/.env.example` to `apps/api/.env` for local overrides (never commit `.env`).
+Copy `apps/api/.env.example` to `apps/api/.env` for local overrides (never commit `.env`). Wrap `OWNER_PASSWORD_HASH` in single quotes in local `.env` files because the PHC string contains `$`.
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -28,11 +29,28 @@ Copy `apps/api/.env.example` to `apps/api/.env` for local overrides (never commi
 | `MONGODB_URI` | Production only | — | MongoDB connection string; optional in dev/test |
 | `TRUST_PROXY` | No | `1` | Express `trust proxy` hop count |
 | `ALLOWED_ORIGIN` | No | — | Single origin for local dev CORS (e.g. `http://localhost:3000`); ignored in production |
+| `OWNER_PASSWORD_HASH` | No | — | Argon2id PHC hash (`$argon2id$...`); if omitted, login returns `503 AUTH_NOT_CONFIGURED` |
+| `SESSION_SECRET` | Prod if auth enabled | Dev fallback in non-prod | HMAC signing secret for session tokens (minimum 32 characters) |
+| `SITE_ORIGIN` | Prod if auth enabled | — | Public site origin (e.g. `https://rushikesh-portfolio-virid.vercel.app`) for Origin validation |
+| `SESSION_IDLE_MINUTES` | No | `120` | Sliding idle session timeout in minutes |
+| `SESSION_ABSOLUTE_HOURS` | No | `24` | Absolute session lifetime in hours |
 
 ## Health vs Readiness
 
 - **`GET /api/health`** — Liveness check (`200 { "status": "ok", "uptimeSeconds": number }`). Process-only; never touches MongoDB.
 - **`GET /api/ready`** — Readiness check (`200 { "status": "ready" }` when MongoDB is connected and `admin().ping()` succeeds; otherwise `503 { "status": "not_ready" }`).
+
+## Owner Authentication
+
+Single-owner authentication uses Argon2id password verification and opaque server-side sessions stored in MongoDB (capped at 5 active sessions):
+
+1. **Generate a password hash:** Run `npm run hash-password --workspace=@portfolio/api` from the repository root. It prompts with hidden input, requires at least 12 characters, and prints the `$argon2id$...` hash.
+2. **Store secrets safely:** Put `OWNER_PASSWORD_HASH`, `SESSION_SECRET`, and `SITE_ORIGIN` in the Render dashboard for production or in your untracked local `apps/api/.env` (wrapping `OWNER_PASSWORD_HASH` in single quotes). Never commit `.env` or secret values.
+3. **Security model (cookie + CSRF + Origin):**
+   - On login, the server issues a 32-byte random token in an `HttpOnly`, `SameSite=Strict`, `Path=/` cookie (`__Host-session` with `Secure` in production; `session` in dev/test). Only its `HMAC-SHA256` digest is stored in MongoDB.
+   - State-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`) validate the `Origin` header against `SITE_ORIGIN` (plus `http://localhost:3000` / `ALLOWED_ORIGIN` in dev) and require a matching `x-csrf-token` header for authenticated actions.
+4. **Password rotation & revocation:** Generate a new hash with `hash-password`, update `OWNER_PASSWORD_HASH` in Render/local `.env`, and redeploy. To revoke all active sessions immediately, drop/clear the `sessions` collection in MongoDB.
+5. **No password recovery:** There is intentionally no forgot-password or reset flow for the single owner account.
 
 ## Running Locally
 
@@ -51,9 +69,9 @@ In development without `MONGODB_URI`, the server boots normally: `/api/health` r
 Configured via the root [render.yaml](../../render.yaml) blueprint:
 
 - **Service:** `portfolio-api` (`runtime: node`, `plan: free`, `region: singapore`)
-- **Build command:** `npm ci && npm run build --workspace=@portfolio/shared && npm run build --workspace=@portfolio/api`
+- **Build command:** `npm ci --include=dev && npm run build --workspace=@portfolio/shared && npm run build --workspace=@portfolio/api`
 - **Start command:** `npm run start --workspace=@portfolio/api`
 - **Health check path:** `/api/health`
-- **Secret env var:** Set `MONGODB_URI` (`sync: false`) directly in the Render dashboard.
+- **Secret env vars:** Set `MONGODB_URI`, `OWNER_PASSWORD_HASH`, and `SITE_ORIGIN` (`sync: false`) directly in the Render dashboard (`SESSION_SECRET` uses `generateValue: true`).
 
 Note on Render's free plan: the service sleeps after periods of inactivity, so the first request after sleep can take roughly a minute to wake up. The public static website (`apps/web`) does not depend on the API being awake because all public portfolio content is statically rendered.

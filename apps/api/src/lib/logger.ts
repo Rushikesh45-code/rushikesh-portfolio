@@ -18,9 +18,12 @@ export function createLogger(options: CreateLoggerOptions = {}): Logger {
       paths: [
         "req.headers.authorization",
         "req.headers.cookie",
+        "req.headers['x-csrf-token']",
         "res.headers['set-cookie']",
+        "req.body.password",
         "headers.authorization",
         "headers.cookie",
+        "headers['x-csrf-token']",
       ],
       censor: "[Redacted]",
     },

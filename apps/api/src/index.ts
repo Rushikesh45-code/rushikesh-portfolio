@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { connectDb, disconnectDb } from "./lib/db.js";
 import { logger } from "./lib/logger.js";
+import { ensureSessionIndexes } from "./models/session.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -16,6 +17,7 @@ const server = app.listen(env.PORT, () => {
 void connectDb(env.MONGODB_URI, {
   autoIndex: env.NODE_ENV !== "production",
   logger,
+  onConnected: () => ensureSessionIndexes(logger),
 });
 
 let isShuttingDown = false;

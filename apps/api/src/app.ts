@@ -7,19 +7,30 @@ import { pinoHttp } from "pino-http";
 import { env, type Env } from "./config/env.js";
 import { getDbState, pingDb, type DbDependency } from "./lib/db.js";
 import { logger as defaultLogger } from "./lib/logger.js";
+import { MongoSessionStore, type SessionStore } from "./lib/session-store.js";
+import { createAttachSession } from "./middleware/auth.js";
 import { createErrorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { getRequestId, requestIdMiddleware } from "./middleware/request-id.js";
+import { createAuthRouter, FailedLoginTracker } from "./routes/auth.js";
 import { createHealthRouter } from "./routes/health.js";
 
 export interface CreateAppDeps {
   env?: Partial<Env>;
   logger?: Logger;
   db?: DbDependency;
+  sessionStore?: SessionStore;
+  now?: () => number;
   rateLimit?: {
     windowMs?: number;
     limit?: number;
   };
+  loginRateLimit?: {
+    windowMs?: number;
+    limit?: number;
+  };
+  loginBackoffMs?: number;
+  failedLoginTracker?: FailedLoginTracker;
   registerTestRoutes?: (app: Express) => void;
 }
 
@@ -40,7 +51,7 @@ function createDevCorsMiddleware(allowedOrigin: string) {
       );
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "Content-Type,Authorization,X-Request-Id",
+        "Content-Type,Authorization,X-Request-Id,X-CSRF-Token",
       );
 
       if (req.method === "OPTIONS") {
@@ -57,6 +68,15 @@ export function createApp(deps: CreateAppDeps = {}): Express {
   const activeEnv: Env = { ...env, ...deps.env };
   const activeLogger = deps.logger ?? defaultLogger;
   const activeDb: DbDependency = deps.db ?? { getDbState, pingDb };
+  const activeSessionStore: SessionStore =
+    deps.sessionStore ?? new MongoSessionStore();
+  const activeNow = deps.now ?? (() => Date.now());
+  const failedLoginTracker =
+    deps.failedLoginTracker ?? new FailedLoginTracker();
+
+  if (!activeEnv.OWNER_PASSWORD_HASH) {
+    activeLogger.warn("owner auth not configured");
+  }
 
   const app = express();
 
@@ -130,7 +150,26 @@ export function createApp(deps: CreateAppDeps = {}): Express {
     }),
   );
 
+  app.use(
+    createAttachSession({
+      env: activeEnv,
+      sessionStore: activeSessionStore,
+      now: activeNow,
+    }),
+  );
+
   app.use(createHealthRouter(activeDb));
+  app.use(
+    createAuthRouter({
+      env: activeEnv,
+      logger: activeLogger,
+      sessionStore: activeSessionStore,
+      now: activeNow,
+      failedLoginTracker,
+      loginRateLimit: deps.loginRateLimit,
+      loginBackoffMs: deps.loginBackoffMs,
+    }),
+  );
 
   if (deps.registerTestRoutes) {
     deps.registerTestRoutes(app);

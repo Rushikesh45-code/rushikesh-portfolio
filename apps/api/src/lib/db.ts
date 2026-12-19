@@ -15,6 +15,7 @@ export interface DbDependency {
 export interface ConnectDbOptions {
   autoIndex?: boolean;
   logger?: Logger;
+  onConnected?: () => Promise<void>;
 }
 
 const BASE_RETRY_MS = 2000;
@@ -94,6 +95,9 @@ async function attemptConnect(): Promise<void> {
     });
     retryAttempt = 0;
     activeOptions.logger?.info("Connected to MongoDB");
+    if (activeOptions.onConnected) {
+      await activeOptions.onConnected();
+    }
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "Error";
     activeOptions.logger?.error(

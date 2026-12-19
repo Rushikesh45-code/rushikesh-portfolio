@@ -19,7 +19,7 @@
     "typecheck:scripts": "tsc -p scripts/tsconfig.json",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspace=@portfolio/api",
-    "content:check": "tsx scripts/check-content.ts"
+    "content:check": "npm run build --workspace=@portfolio/shared && tsx scripts/check-content.ts"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

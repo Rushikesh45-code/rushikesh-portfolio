@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import dotenv from "dotenv";
 import { z } from "zod";
 
@@ -14,6 +15,9 @@ const LOG_LEVELS = [
 ] as const;
 
 const NODE_ENVS = ["development", "test", "production"] as const;
+
+const DEV_DEFAULT_SESSION_SECRET =
+  "dev-only-session-secret-change-me-32chars";
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 export type NodeEnv = (typeof NODE_ENVS)[number];
@@ -78,6 +82,29 @@ const RawEnvSchema = z
       z.coerce.number().int().min(0).default(1),
     ),
     ALLOWED_ORIGIN: optionalSingleOriginSchema,
+    OWNER_PASSWORD_HASH: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .refine((value) => value.startsWith("$argon2id$"), {
+          error: "Must be an Argon2id PHC string starting with $argon2id$",
+        })
+        .optional(),
+    ),
+    SESSION_SECRET: z.preprocess(
+      emptyToUndefined,
+      z.string().min(32).optional(),
+    ),
+    SITE_ORIGIN: optionalSingleOriginSchema,
+    SESSION_IDLE_MINUTES: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).default(120),
+    ),
+    SESSION_ABSOLUTE_HOURS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).default(24),
+    ),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && !data.MONGODB_URI) {
@@ -86,6 +113,23 @@ const RawEnvSchema = z
         path: ["MONGODB_URI"],
         message: "Required when NODE_ENV is production",
       });
+    }
+
+    if (data.NODE_ENV === "production" && data.OWNER_PASSWORD_HASH) {
+      if (!data.SESSION_SECRET) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["SESSION_SECRET"],
+          message: "Required in production when OWNER_PASSWORD_HASH is set",
+        });
+      }
+      if (!data.SITE_ORIGIN) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["SITE_ORIGIN"],
+          message: "Required in production when OWNER_PASSWORD_HASH is set",
+        });
+      }
     }
   });
 
@@ -96,6 +140,11 @@ export interface Env {
   MONGODB_URI?: string;
   TRUST_PROXY: number;
   ALLOWED_ORIGIN?: string;
+  OWNER_PASSWORD_HASH?: string;
+  SESSION_SECRET: string;
+  SITE_ORIGIN?: string;
+  SESSION_IDLE_MINUTES: number;
+  SESSION_ABSOLUTE_HOURS: number;
 }
 
 export function parseEnv(rawEnv: NodeJS.ProcessEnv): Env {
@@ -116,6 +165,12 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): Env {
     result.data.LOG_LEVEL ??
     (result.data.NODE_ENV === "development" ? "debug" : "info");
 
+  const resolvedSessionSecret =
+    result.data.SESSION_SECRET ??
+    (result.data.NODE_ENV === "production"
+      ? randomBytes(32).toString("hex")
+      : DEV_DEFAULT_SESSION_SECRET);
+
   return {
     NODE_ENV: result.data.NODE_ENV,
     PORT: result.data.PORT,
@@ -123,6 +178,11 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): Env {
     MONGODB_URI: result.data.MONGODB_URI,
     TRUST_PROXY: result.data.TRUST_PROXY,
     ALLOWED_ORIGIN: result.data.ALLOWED_ORIGIN,
+    OWNER_PASSWORD_HASH: result.data.OWNER_PASSWORD_HASH,
+    SESSION_SECRET: resolvedSessionSecret,
+    SITE_ORIGIN: result.data.SITE_ORIGIN,
+    SESSION_IDLE_MINUTES: result.data.SESSION_IDLE_MINUTES,
+    SESSION_ABSOLUTE_HOURS: result.data.SESSION_ABSOLUTE_HOURS,
   };
 }
 

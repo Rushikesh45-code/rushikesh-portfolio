@@ -192,6 +192,20 @@ export const ApiErrorSchema = z.object({
   }),
 });
 
+export const LoginRequestSchema = z.object({
+  password: z.string().min(1).max(200),
+});
+
+export const AuthMeResponseSchema = z.discriminatedUnion("isOwner", [
+  z.object({
+    isOwner: z.literal(false),
+  }),
+  z.object({
+    isOwner: z.literal(true),
+    csrfToken: z.string().min(1),
+  }),
+]);
+
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
 export type AboutSection = z.infer<typeof AboutSectionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
@@ -221,6 +235,8 @@ export type PortfolioContent = z.infer<typeof PortfolioContentSchema>;
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export type ReadyResponse = z.infer<typeof ReadyResponseSchema>;
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
 
 export function isTodoPlaceholder(value: string): boolean {
   return value.trim().toUpperCase().startsWith("TODO:");

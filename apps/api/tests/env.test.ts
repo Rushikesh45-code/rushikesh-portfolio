@@ -13,6 +13,10 @@ describe("env validation", () => {
     expect(parsed.TRUST_PROXY).toBe(1);
     expect(parsed.MONGODB_URI).toBeUndefined();
     expect(parsed.ALLOWED_ORIGIN).toBeUndefined();
+    expect(parsed.OWNER_PASSWORD_HASH).toBeUndefined();
+    expect(parsed.SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
+    expect(parsed.SESSION_IDLE_MINUTES).toBe(120);
+    expect(parsed.SESSION_ABSOLUTE_HOURS).toBe(24);
   });
 
   it("fails in production when MONGODB_URI is missing", () => {
@@ -21,6 +25,43 @@ describe("env validation", () => {
         NODE_ENV: "production",
       }),
     ).toThrow(/MONGODB_URI/);
+  });
+
+  it("fails in production when OWNER_PASSWORD_HASH is set without SESSION_SECRET or with short SESSION_SECRET, without leaking values", () => {
+    const stubHash = "$argon2id$v=19$m=19456,t=2,p=1$stubSalt$stubDigest";
+    const shortSecret = "too-short-secret-value";
+
+    let missingSecretMsg = "";
+    try {
+      parseEnv({
+        NODE_ENV: "production",
+        MONGODB_URI: "stub-mongo-uri",
+        OWNER_PASSWORD_HASH: stubHash,
+        SITE_ORIGIN: "https://portfolio.example.com",
+      });
+    } catch (error) {
+      missingSecretMsg = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(missingSecretMsg).toContain("SESSION_SECRET");
+    expect(missingSecretMsg).not.toContain(stubHash);
+
+    let shortSecretMsg = "";
+    try {
+      parseEnv({
+        NODE_ENV: "production",
+        MONGODB_URI: "stub-mongo-uri",
+        OWNER_PASSWORD_HASH: stubHash,
+        SESSION_SECRET: shortSecret,
+        SITE_ORIGIN: "https://portfolio.example.com",
+      });
+    } catch (error) {
+      shortSecretMsg = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(shortSecretMsg).toContain("SESSION_SECRET");
+    expect(shortSecretMsg).not.toContain(shortSecret);
+    expect(shortSecretMsg).not.toContain(stubHash);
   });
 
   it("passes in production when MONGODB_URI is present without leaking values on invalid sibling vars", () => {

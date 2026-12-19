@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm ci && npm run build --workspace=@portfolio/shared && npm run build --workspace=@portfolio/api
+    buildCommand: npm ci --include=dev && npm run build --workspace=@portfolio/shared && npm run build --workspace=@portfolio/api
     startCommand: npm run start --workspace=@portfolio/api
     healthCheckPath: /api/health
     envVars:
@@ -15,4 +15,10 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: MONGODB_URI
+        sync: false
+      - key: OWNER_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SITE_ORIGIN
         sync: false

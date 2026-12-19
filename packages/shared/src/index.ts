@@ -1,6 +1,7 @@
 export {
   AboutSectionSchema,
   ApiErrorSchema,
+  AuthMeResponseSchema,
   CertificateBreakdownItemSchema,
   CertificateKindSchema,
   CertificateSchema,
@@ -11,6 +12,7 @@ export {
   EducationEntrySchema,
   EducationFileSchema,
   HealthResponseSchema,
+  LoginRequestSchema,
   PortfolioContentSchema,
   ProjectContributionSchema,
   ProjectLinkKindSchema,
@@ -33,6 +35,7 @@ export {
 export type {
   AboutSection,
   ApiError,
+  AuthMeResponse,
   Certificate,
   CertificateBreakdownItem,
   CertificateKind,
@@ -43,6 +46,7 @@ export type {
   EducationEntry,
   EducationFile,
   HealthResponse,
+  LoginRequest,
   PortfolioContent,
   Project,
   ProjectContribution,
