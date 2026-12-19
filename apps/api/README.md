@@ -16,6 +16,7 @@ Run from `apps/api` or via workspace flags from the repository root:
 | `typecheck` | `tsc --noEmit` | Run strict TypeScript type-check |
 | `test` | `vitest run` | Run Vitest + Supertest suite (no live MongoDB required) |
 | `hash-password` | `tsx scripts/hash-password.ts` | Prompt for a password on stdin and output an Argon2id PHC hash |
+| `seed-content` | `tsx scripts/seed-content.ts` | Seed `apps/web/content/*.json` into MongoDB (`--force` overwrites after confirmation) |
 
 ## Environment Variables
 
@@ -51,6 +52,26 @@ Single-owner authentication uses Argon2id password verification and opaque serve
    - State-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`) validate the `Origin` header against `SITE_ORIGIN` (plus `http://localhost:3000` / `ALLOWED_ORIGIN` in dev) and require a matching `x-csrf-token` header for authenticated actions.
 4. **Password rotation & revocation:** Generate a new hash with `hash-password`, update `OWNER_PASSWORD_HASH` in Render/local `.env`, and redeploy. To revoke all active sessions immediately, drop/clear the `sessions` collection in MongoDB.
 5. **No password recovery:** There is intentionally no forgot-password or reset flow for the single owner account.
+
+## Content API
+
+Portfolio content is stored as 5 keyed documents in MongoDB (`site`, `projects`, `technologies`, `certificates`, `education`) validated against `@portfolio/shared` schemas.
+
+- **Public read:** `GET /api/content` (`Cache-Control: no-cache`) returns `{ content, versions, source: "database" }`, or `503 CONTENT_NOT_READY` if any document is missing or invalid (never partial data).
+- **Owner routes** (`requireOwner`, plus `checkOrigin`, `requireCsrf`, `Cache-Control: no-store`, and a `60 / 15 min / IP` write rate limit on `PUT`/`POST`):
+  - `GET /api/content/:key` — fetch raw `{ key, data, version, updatedAt }` (`404 NOT_FOUND` if missing).
+  - `PUT /api/content/:key` — body `{ data, expectedVersion }`; validates with the key's Zod schema (`400 VALIDATION_FAILED` with up to 20 `{ path, message }` details), checks `expectedVersion` (`409 VERSION_CONFLICT` with `currentVersion`), atomically bumps `version`, and saves the previous document as a revision.
+  - `GET /api/content/:key/revisions` — list up to the latest 20 `{ version, savedAt }` entries (newest first). Older revisions beyond 20 are pruned automatically on write.
+  - `POST /api/content/:key/restore` — body `{ version, expectedVersion }`; loads the revision, re-validates it with the current schema, and writes it linearly as a new version.
+
+### Seeding & Web Fallback
+
+- **Deploy order:** After deploying `apps/api`, run the seed script locally once (with `MONGODB_URI` in local `apps/api/.env` pointing at the same Atlas database):
+  ```bash
+  npm run seed-content --workspace=@portfolio/api
+  ```
+  Existing documents are skipped by default; pass `--force` (requires typing `overwrite`) to replace existing documents while preserving revisions.
+- **Website fallback (`apps/web`):** When `API_ORIGIN` is set, `getPortfolioSnapshot()` fetches `${API_ORIGIN}/api/content` server-side (`revalidate: 60`, `10 s` timeout). If the API is asleep or unreachable during a production build or in development, it falls back to `apps/web/content/*.json`. If a production runtime ISR revalidation fails, it throws so Next.js keeps serving the last good static page rather than reverting to older JSON files.
 
 ## Running Locally
 

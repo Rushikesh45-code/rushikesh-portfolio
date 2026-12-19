@@ -1,8 +1,75 @@
 import { z } from "zod";
 
+function checkUniqueField<T>(
+  items: readonly T[],
+  getKey: (item: T) => string,
+  fieldName: string,
+  ctx: z.RefinementCtx,
+): void {
+  const seen = new Set<string>();
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!item) continue;
+    const key = getKey(item);
+    if (seen.has(key)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [i, fieldName],
+        message: `Duplicate ${fieldName} "${key}"`,
+      });
+    } else {
+      seen.add(key);
+    }
+  }
+}
+
+export function isTodoPlaceholder(value: string): boolean {
+  return value.trim().toUpperCase().startsWith("TODO:");
+}
+
+export function isSafeExternalOrLocalHref(href: string): boolean {
+  const trimmed = href.trim();
+  if (!trimmed || isTodoPlaceholder(trimmed) || trimmed.startsWith("//")) {
+    return false;
+  }
+  return (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("mailto:") ||
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("#")
+  );
+}
+
+export function isSafeContentUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!isSafeExternalOrLocalHref(trimmed)) {
+    return false;
+  }
+  if (trimmed.startsWith("/")) {
+    return true;
+  }
+  if (trimmed.startsWith("https://")) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+const SafeContentUrlSchema = z
+  .string()
+  .min(1)
+  .refine(isSafeContentUrl, {
+    error: "URL must be an https:// URL or a safe local path",
+  });
+
 export const SocialLinkSchema = z.object({
   label: z.string().min(1),
-  href: z.string().min(1),
+  href: SafeContentUrlSchema,
 });
 
 export const AboutSectionSchema = z.object({
@@ -19,7 +86,10 @@ export const SiteConfigSchema = z.object({
   location: z.string().min(1),
   availability: z.string().min(1),
   email: z.string().min(1),
-  socials: z.array(SocialLinkSchema),
+  socials: z.array(SocialLinkSchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.label, "label", ctx);
+    checkUniqueField(items, (item) => item.href, "href", ctx);
+  }),
 });
 
 export const ProjectLinkKindSchema = z.enum(["repo", "video", "live", "docs"]);
@@ -27,7 +97,7 @@ export const ProjectLinkKindSchema = z.enum(["repo", "video", "live", "docs"]);
 export const ProjectLinkSchema = z.object({
   kind: ProjectLinkKindSchema,
   label: z.string().min(1),
-  href: z.string().min(1),
+  href: SafeContentUrlSchema,
 });
 
 export const ProjectOwnershipSchema = z.enum(["solo", "team"]);
@@ -40,7 +110,7 @@ export const ProjectContributionSchema = z.object({
 export const ProjectMediaSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("image"),
-    src: z.string().min(1),
+    src: SafeContentUrlSchema,
     alt: z.string().min(1),
   }),
   z.object({
@@ -79,7 +149,10 @@ export const ProjectSchema = z.object({
 });
 
 export const ProjectsFileSchema = z.object({
-  projects: z.array(ProjectSchema),
+  projects: z.array(ProjectSchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+    checkUniqueField(items, (item) => item.slug, "slug", ctx);
+  }),
 });
 
 export const TechnologyCategorySchema = z.enum([
@@ -103,7 +176,9 @@ export const TechnologySchema = z.object({
 });
 
 export const TechnologiesFileSchema = z.object({
-  technologies: z.array(TechnologySchema),
+  technologies: z.array(TechnologySchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+  }),
 });
 
 export const CertificateStatusSchema = z.enum(["confirmed", "unconfirmed"]);
@@ -120,7 +195,7 @@ export const CertificateSchema = z.object({
   issuer: z.string().min(1).optional(),
   issuedDate: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
-  fileUrl: z.string().min(1).optional(),
+  fileUrl: SafeContentUrlSchema.optional(),
   status: CertificateStatusSchema.optional(),
   kind: CertificateKindSchema.optional(),
   label: z.string().min(1).optional(),
@@ -134,7 +209,9 @@ export const CertificateSchema = z.object({
 });
 
 export const CertificatesFileSchema = z.object({
-  certificates: z.array(CertificateSchema),
+  certificates: z.array(CertificateSchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+  }),
 });
 
 export const EducationEntrySchema = z.object({
@@ -162,18 +239,54 @@ export const EducationClimbItemSchema = z.object({
 });
 
 export const EducationFileSchema = z.object({
-  education: z.array(EducationEntrySchema),
-  climb: z.array(EducationClimbItemSchema).default([]),
+  education: z.array(EducationEntrySchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+  }),
+  climb: z
+    .array(EducationClimbItemSchema)
+    .superRefine((items, ctx) => {
+      checkUniqueField(items, (item) => item.id, "id", ctx);
+    })
+    .default([]),
 });
 
 export const PortfolioContentSchema = z.object({
   site: SiteConfigSchema,
-  projects: z.array(ProjectSchema),
-  technologies: z.array(TechnologySchema),
-  certificates: z.array(CertificateSchema),
-  education: z.array(EducationEntrySchema),
-  climb: z.array(EducationClimbItemSchema),
+  projects: z.array(ProjectSchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+    checkUniqueField(items, (item) => item.slug, "slug", ctx);
+  }),
+  technologies: z.array(TechnologySchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+  }),
+  certificates: z.array(CertificateSchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+  }),
+  education: z.array(EducationEntrySchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+  }),
+  climb: z.array(EducationClimbItemSchema).superRefine((items, ctx) => {
+    checkUniqueField(items, (item) => item.id, "id", ctx);
+  }),
 });
+
+export const CONTENT_KEYS = [
+  "site",
+  "projects",
+  "technologies",
+  "certificates",
+  "education",
+] as const;
+
+export const ContentKeySchema = z.enum(CONTENT_KEYS);
+
+export const CONTENT_SCHEMAS = {
+  site: SiteConfigSchema,
+  projects: ProjectsFileSchema,
+  technologies: TechnologiesFileSchema,
+  certificates: CertificatesFileSchema,
+  education: EducationFileSchema,
+} as const;
 
 export const HealthResponseSchema = z.object({
   status: z.literal("ok"),
@@ -184,12 +297,65 @@ export const ReadyResponseSchema = z.object({
   status: z.enum(["ready", "not_ready"]),
 });
 
+export const ApiErrorDetailSchema = z.object({
+  path: z.string(),
+  message: z.string().min(1),
+});
+
 export const ApiErrorSchema = z.object({
   error: z.object({
     code: z.string().min(1),
     message: z.string().min(1),
     requestId: z.string().min(1),
+    details: z.array(ApiErrorDetailSchema).max(20).optional(),
+    currentVersion: z.number().int().min(1).optional(),
   }),
+});
+
+export const ContentVersionsSchema = z.object({
+  site: z.number().int().min(1),
+  projects: z.number().int().min(1),
+  technologies: z.number().int().min(1),
+  certificates: z.number().int().min(1),
+  education: z.number().int().min(1),
+});
+
+export const ContentResponseSchema = z.object({
+  content: PortfolioContentSchema,
+  versions: ContentVersionsSchema,
+  source: z.literal("database"),
+});
+
+export const ContentDocumentResponseSchema = z.object({
+  key: ContentKeySchema,
+  data: z.unknown(),
+  version: z.number().int().min(1),
+  updatedAt: z.string().min(1),
+});
+
+export const ContentWriteRequestSchema = z.object({
+  data: z.unknown(),
+  expectedVersion: z.number().int().min(1),
+});
+
+export const ContentWriteResponseSchema = z.object({
+  key: ContentKeySchema,
+  version: z.number().int().min(1),
+  updatedAt: z.string().min(1),
+});
+
+export const ContentRevisionSummarySchema = z.object({
+  version: z.number().int().min(1),
+  savedAt: z.string().min(1),
+});
+
+export const ContentRevisionListSchema = z
+  .array(ContentRevisionSummarySchema)
+  .max(20);
+
+export const ContentRestoreRequestSchema = z.object({
+  version: z.number().int().min(1),
+  expectedVersion: z.number().int().min(1),
 });
 
 export const LoginRequestSchema = z.object({
@@ -234,24 +400,20 @@ export type EducationFile = z.infer<typeof EducationFileSchema>;
 export type PortfolioContent = z.infer<typeof PortfolioContentSchema>;
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export type ReadyResponse = z.infer<typeof ReadyResponseSchema>;
+export type ApiErrorDetail = z.infer<typeof ApiErrorDetailSchema>;
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+export type ContentKey = z.infer<typeof ContentKeySchema>;
+export type ContentVersions = z.infer<typeof ContentVersionsSchema>;
+export type ContentResponse = z.infer<typeof ContentResponseSchema>;
+export type ContentDocumentResponse = z.infer<
+  typeof ContentDocumentResponseSchema
+>;
+export type ContentWriteRequest = z.infer<typeof ContentWriteRequestSchema>;
+export type ContentWriteResponse = z.infer<typeof ContentWriteResponseSchema>;
+export type ContentRevisionSummary = z.infer<
+  typeof ContentRevisionSummarySchema
+>;
+export type ContentRevisionList = z.infer<typeof ContentRevisionListSchema>;
+export type ContentRestoreRequest = z.infer<typeof ContentRestoreRequestSchema>;
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
-
-export function isTodoPlaceholder(value: string): boolean {
-  return value.trim().toUpperCase().startsWith("TODO:");
-}
-
-export function isSafeExternalOrLocalHref(href: string): boolean {
-  const trimmed = href.trim();
-  if (!trimmed || isTodoPlaceholder(trimmed)) {
-    return false;
-  }
-  return (
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("mailto:") ||
-    trimmed.startsWith("/") ||
-    trimmed.startsWith("#")
-  );
-}

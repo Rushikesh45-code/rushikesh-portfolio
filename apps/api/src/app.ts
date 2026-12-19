@@ -5,6 +5,7 @@ import helmet from "helmet";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 import { env, type Env } from "./config/env.js";
+import { MongoContentStore, type ContentStore } from "./lib/content-store.js";
 import { getDbState, pingDb, type DbDependency } from "./lib/db.js";
 import { logger as defaultLogger } from "./lib/logger.js";
 import { MongoSessionStore, type SessionStore } from "./lib/session-store.js";
@@ -13,6 +14,7 @@ import { createErrorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { getRequestId, requestIdMiddleware } from "./middleware/request-id.js";
 import { createAuthRouter, FailedLoginTracker } from "./routes/auth.js";
+import { createContentRouter } from "./routes/content.js";
 import { createHealthRouter } from "./routes/health.js";
 
 export interface CreateAppDeps {
@@ -20,12 +22,17 @@ export interface CreateAppDeps {
   logger?: Logger;
   db?: DbDependency;
   sessionStore?: SessionStore;
+  contentStore?: ContentStore;
   now?: () => number;
   rateLimit?: {
     windowMs?: number;
     limit?: number;
   };
   loginRateLimit?: {
+    windowMs?: number;
+    limit?: number;
+  };
+  writeRateLimit?: {
     windowMs?: number;
     limit?: number;
   };
@@ -70,6 +77,8 @@ export function createApp(deps: CreateAppDeps = {}): Express {
   const activeDb: DbDependency = deps.db ?? { getDbState, pingDb };
   const activeSessionStore: SessionStore =
     deps.sessionStore ?? new MongoSessionStore();
+  const activeContentStore: ContentStore =
+    deps.contentStore ?? new MongoContentStore();
   const activeNow = deps.now ?? (() => Date.now());
   const failedLoginTracker =
     deps.failedLoginTracker ?? new FailedLoginTracker();
@@ -159,6 +168,15 @@ export function createApp(deps: CreateAppDeps = {}): Express {
   );
 
   app.use(createHealthRouter(activeDb));
+  app.use(
+    createContentRouter({
+      env: activeEnv,
+      logger: activeLogger,
+      contentStore: activeContentStore,
+      now: activeNow,
+      writeRateLimit: deps.writeRateLimit,
+    }),
+  );
   app.use(
     createAuthRouter({
       env: activeEnv,

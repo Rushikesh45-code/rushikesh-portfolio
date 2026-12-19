@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   CertificatesFileSchema,
+  ContentResponseSchema,
   EducationFileSchema,
   PortfolioContentSchema,
   ProjectsFileSchema,
@@ -17,7 +18,11 @@ import {
 } from "@portfolio/shared";
 import type { ZodType } from "zod";
 
-export type ContentSource = "json" | "last-good-cache" | "fallback-placeholder";
+export type ContentSource =
+  | "api"
+  | "json"
+  | "last-good-cache"
+  | "fallback-placeholder";
 
 export interface PortfolioSnapshot {
   content: PortfolioContent;
@@ -86,14 +91,70 @@ async function readValidatedFile<T>(
   return result.data;
 }
 
+async function fetchPortfolioFromApi(
+  apiOrigin: string,
+): Promise<PortfolioContent> {
+  const response = await fetch(`${apiOrigin}/api/content`, {
+    next: { revalidate: 60 },
+    signal: AbortSignal.timeout(10_000),
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`API returned status ${response.status}`);
+  }
+
+  const raw: unknown = await response.json();
+  const parsed = ContentResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error("Invalid content response payload from API");
+  }
+
+  return parsed.data.content;
+}
+
 /**
  * Single data-access entry point for portfolio content.
- * Reads local JSON files, validates against shared Zod schemas,
- * and falls back to the last good validated snapshot on any failure.
+ * When API_ORIGIN is configured, fetches from the API first; during production
+ * runtime revalidation errors are rethrown so Next.js keeps serving the last
+ * good static page, while during build or dev it falls back to local JSON.
  */
 export async function getPortfolioSnapshot(): Promise<PortfolioSnapshot> {
-  const contentDir = resolveContentDirectory();
   const loadedAt = new Date().toISOString();
+  const apiOrigin = process.env.API_ORIGIN?.trim().replace(/\/+$/, "");
+
+  if (apiOrigin) {
+    try {
+      const content = await fetchPortfolioFromApi(apiOrigin);
+      lastGoodContent = content;
+      return {
+        content,
+        meta: {
+          source: "api",
+          stale: false,
+          loadedAt,
+        },
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      const isBuildPhase =
+        process.env.NEXT_PHASE === "phase-production-build";
+      const isDev = process.env.NODE_ENV === "development";
+
+      if (!isBuildPhase && !isDev) {
+        console.warn(
+          `[content] Failed to fetch API content during revalidation: ${message}`,
+        );
+        throw error;
+      }
+
+      console.warn(
+        `[content] API content unavailable (${message}); falling back to JSON`,
+      );
+    }
+  }
+
+  const contentDir = resolveContentDirectory();
 
   try {
     const [
