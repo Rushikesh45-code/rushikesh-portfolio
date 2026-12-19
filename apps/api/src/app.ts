@@ -1,0 +1,143 @@
+import type { ApiError } from "@portfolio/shared";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
+import helmet from "helmet";
+import type { Logger } from "pino";
+import { pinoHttp } from "pino-http";
+import { env, type Env } from "./config/env.js";
+import { getDbState, pingDb, type DbDependency } from "./lib/db.js";
+import { logger as defaultLogger } from "./lib/logger.js";
+import { createErrorHandler } from "./middleware/error-handler.js";
+import { notFoundHandler } from "./middleware/not-found.js";
+import { getRequestId, requestIdMiddleware } from "./middleware/request-id.js";
+import { createHealthRouter } from "./routes/health.js";
+
+export interface CreateAppDeps {
+  env?: Partial<Env>;
+  logger?: Logger;
+  db?: DbDependency;
+  rateLimit?: {
+    windowMs?: number;
+    limit?: number;
+  };
+  registerTestRoutes?: (app: Express) => void;
+}
+
+function createDevCorsMiddleware(allowedOrigin: string) {
+  return function devCorsMiddleware(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): void {
+    const requestOrigin = req.headers.origin;
+    if (requestOrigin === allowedOrigin) {
+      res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader(
+        "Access-Control-Allow-Methods",
+        "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+      );
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type,Authorization,X-Request-Id",
+      );
+
+      if (req.method === "OPTIONS") {
+        res.status(204).end();
+        return;
+      }
+    }
+
+    next();
+  };
+}
+
+export function createApp(deps: CreateAppDeps = {}): Express {
+  const activeEnv: Env = { ...env, ...deps.env };
+  const activeLogger = deps.logger ?? defaultLogger;
+  const activeDb: DbDependency = deps.db ?? { getDbState, pingDb };
+
+  const app = express();
+
+  app.set("trust proxy", activeEnv.TRUST_PROXY);
+  app.disable("x-powered-by");
+
+  app.use(requestIdMiddleware);
+
+  app.use(
+    pinoHttp({
+      logger: activeLogger,
+      genReqId: (_req, res) => getRequestId(res as Response),
+      customProps: (_req, res) => ({
+        requestId: getRequestId(res as Response),
+      }),
+    }),
+  );
+
+  app.use(helmet());
+
+  if (activeEnv.NODE_ENV !== "production" && activeEnv.ALLOWED_ORIGIN) {
+    app.use(createDevCorsMiddleware(activeEnv.ALLOWED_ORIGIN));
+  }
+
+  app.use(
+    rateLimit({
+      windowMs: deps.rateLimit?.windowMs ?? 15 * 60 * 1000,
+      limit: deps.rateLimit?.limit ?? 300,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      handler: (_req, res) => {
+        const payload: ApiError = {
+          error: {
+            code: "RATE_LIMIT_EXCEEDED",
+            message: "Too many requests, please try again later.",
+            requestId: getRequestId(res),
+          },
+        };
+        res.status(429).json(payload);
+      },
+    }),
+  );
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const contentLengthHeader = req.headers["content-length"];
+    const hasBody =
+      (typeof contentLengthHeader === "string" &&
+        Number(contentLengthHeader) > 0) ||
+      req.headers["transfer-encoding"] !== undefined;
+    const contentType = req.headers["content-type"];
+
+    if ((hasBody || contentType !== undefined) && !req.is("application/json")) {
+      const payload: ApiError = {
+        error: {
+          code: "UNSUPPORTED_MEDIA_TYPE",
+          message: "Content-Type must be application/json",
+          requestId: getRequestId(res),
+        },
+      };
+      res.status(415).json(payload);
+      return;
+    }
+
+    next();
+  });
+
+  app.use(
+    express.json({
+      limit: "100kb",
+      type: "application/json",
+    }),
+  );
+
+  app.use(createHealthRouter(activeDb));
+
+  if (deps.registerTestRoutes) {
+    deps.registerTestRoutes(app);
+  }
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(activeLogger));
+
+  return app;
+}

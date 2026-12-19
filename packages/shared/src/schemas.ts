@@ -175,6 +175,23 @@ export const PortfolioContentSchema = z.object({
   climb: z.array(EducationClimbItemSchema),
 });
 
+export const HealthResponseSchema = z.object({
+  status: z.literal("ok"),
+  uptimeSeconds: z.number().nonnegative(),
+});
+
+export const ReadyResponseSchema = z.object({
+  status: z.enum(["ready", "not_ready"]),
+});
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string().min(1),
+    message: z.string().min(1),
+    requestId: z.string().min(1),
+  }),
+});
+
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
 export type AboutSection = z.infer<typeof AboutSectionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
@@ -201,6 +218,9 @@ export type EducationClimbLevel = z.infer<typeof EducationClimbLevelSchema>;
 export type EducationClimbItem = z.infer<typeof EducationClimbItemSchema>;
 export type EducationFile = z.infer<typeof EducationFileSchema>;
 export type PortfolioContent = z.infer<typeof PortfolioContentSchema>;
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+export type ReadyResponse = z.infer<typeof ReadyResponseSchema>;
+export type ApiError = z.infer<typeof ApiErrorSchema>;
 
 export function isTodoPlaceholder(value: string): boolean {
   return value.trim().toUpperCase().startsWith("TODO:");

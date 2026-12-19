@@ -1,5 +1,6 @@
 export {
   AboutSectionSchema,
+  ApiErrorSchema,
   CertificateBreakdownItemSchema,
   CertificateKindSchema,
   CertificateSchema,
@@ -9,6 +10,7 @@ export {
   EducationClimbLevelSchema,
   EducationEntrySchema,
   EducationFileSchema,
+  HealthResponseSchema,
   PortfolioContentSchema,
   ProjectContributionSchema,
   ProjectLinkKindSchema,
@@ -17,6 +19,7 @@ export {
   ProjectOwnershipSchema,
   ProjectSchema,
   ProjectsFileSchema,
+  ReadyResponseSchema,
   SiteConfigSchema,
   SocialLinkSchema,
   TechnologiesFileSchema,
@@ -25,10 +28,11 @@ export {
   TechnologySchema,
   isSafeExternalOrLocalHref,
   isTodoPlaceholder,
-} from "./schemas";
+} from "./schemas.js";
 
 export type {
   AboutSection,
+  ApiError,
   Certificate,
   CertificateBreakdownItem,
   CertificateKind,
@@ -38,6 +42,7 @@ export type {
   EducationClimbLevel,
   EducationEntry,
   EducationFile,
+  HealthResponse,
   PortfolioContent,
   Project,
   ProjectContribution,
@@ -46,10 +51,11 @@ export type {
   ProjectMedia,
   ProjectOwnership,
   ProjectsFile,
+  ReadyResponse,
   SiteConfig,
   SocialLink,
   TechnologiesFile,
   Technology,
   TechnologyCategory,
   TechnologyGroup,
-} from "./schemas";
+} from "./schemas.js";
