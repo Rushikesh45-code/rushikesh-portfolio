@@ -193,7 +193,7 @@ export default async function HomePage() {
         <section
           id="about"
           aria-labelledby="about-heading"
-          className="relative overflow-hidden border-t border-border py-20"
+          className="relative scroll-mt-20 overflow-hidden border-t border-border py-20"
         >
           <div
             aria-hidden="true"
@@ -238,7 +238,7 @@ export default async function HomePage() {
             <section
               id="technologies"
               aria-labelledby="technologies-heading"
-              className="space-y-8"
+              className="scroll-mt-20 space-y-8"
             >
               <Reveal>
                 <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border pb-3">
@@ -308,19 +308,19 @@ export default async function HomePage() {
             <section
               id="education"
               aria-labelledby="education-heading"
-              className="space-y-6"
+              className="scroll-mt-20 space-y-6"
             >
               <Reveal>
                 <div className="flex items-baseline justify-between border-b border-border pb-3">
                   <div className="space-y-1">
                     <span className="block font-mono text-xs uppercase tracking-widest text-gold">
-                      04 // Education
+                      04 // Journey
                     </span>
                     <h2
                       id="education-heading"
                       className="font-heading text-3xl font-bold uppercase tracking-wide text-text sm:text-4xl"
                     >
-                      Education
+                      Journey
                     </h2>
                   </div>
                 </div>
@@ -334,7 +334,7 @@ export default async function HomePage() {
             <section
               id="certifications"
               aria-labelledby="certifications-heading"
-              className="space-y-6"
+              className="scroll-mt-20 space-y-6"
             >
               <Reveal>
                 <div className="flex items-baseline justify-between border-b border-border pb-3">
@@ -360,7 +360,7 @@ export default async function HomePage() {
             <section
               id="contact"
               aria-labelledby="contact-heading"
-              className="space-y-6"
+              className="scroll-mt-20 space-y-6"
             >
               <div className="flex items-baseline justify-between border-b border-border pb-3">
                 <div className="space-y-1">

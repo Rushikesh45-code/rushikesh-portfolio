@@ -13,7 +13,7 @@ const MENU_ITEMS: StaggeredMenuItem[] = [
   { label: "About", ariaLabel: "Go to About", link: "#about" },
   { label: "Projects", ariaLabel: "Go to Projects", link: "#projects" },
   { label: "Arsenal", ariaLabel: "Go to Arsenal (skills)", link: "#technologies" },
-  { label: "Education", ariaLabel: "Go to Education", link: "#education" },
+  { label: "Journey", ariaLabel: "Go to Journey", link: "#education" },
   {
     label: "Certifications",
     ariaLabel: "Go to Certifications",

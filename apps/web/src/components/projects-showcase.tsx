@@ -187,7 +187,7 @@ export function ProjectsShowcase({ projects }: ProjectsShowcaseProps) {
     <section
       id="projects"
       aria-labelledby="projects-heading"
-      className="space-y-6"
+      className="scroll-mt-20 space-y-6"
     >
       <Reveal>
         <div className="flex items-baseline justify-between border-b border-border pb-3">
