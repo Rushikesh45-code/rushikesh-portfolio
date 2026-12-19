@@ -14,7 +14,12 @@
     "dev": "npm run dev --workspace=@portfolio/web",
     "build": "npm run build --workspace=@portfolio/shared && npm run build --workspace=@portfolio/web",
     "start": "npm run start --workspace=@portfolio/web",
-    "typecheck": "npm run typecheck --workspace=@portfolio/shared && npm run typecheck --workspace=@portfolio/web",
-    "lint": "npm run lint --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspace=@portfolio/shared && npm run typecheck --workspace=@portfolio/web && npm run typecheck:scripts",
+    "typecheck:scripts": "tsc -p scripts/tsconfig.json",
+    "lint": "npm run lint --workspaces --if-present",
+    "content:check": "tsx scripts/check-content.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
   }
 }

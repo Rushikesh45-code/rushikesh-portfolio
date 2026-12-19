@@ -15,7 +15,7 @@ import {
   type SiteConfig,
   type Technology,
 } from "@portfolio/shared";
-import type { ZodType, ZodTypeDef } from "zod";
+import type { ZodType } from "zod";
 
 export type ContentSource = "json" | "last-good-cache" | "fallback-placeholder";
 
@@ -68,7 +68,7 @@ function resolveContentDirectory(): string {
 
 async function readValidatedFile<T>(
   fileName: string,
-  schema: ZodType<T, ZodTypeDef, unknown>,
+  schema: ZodType<T>,
   contentDir: string,
 ): Promise<T> {
   const filePath = path.join(contentDir, fileName);
