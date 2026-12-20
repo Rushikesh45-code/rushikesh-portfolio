@@ -6,6 +6,11 @@ import {
   ContentRevisionListSchema,
   ContentWriteRequestSchema,
   ContentWriteResponseSchema,
+  FeedbackItemSchema,
+  FeedbackListResponseSchema,
+  FeedbackPatchRequestSchema,
+  FeedbackSubmitResponseSchema,
+  FeedbackSubmitSchema,
   GithubStatusSchema,
   GithubSyncResponseSchema,
   LoginRequestSchema,
@@ -15,6 +20,10 @@ import {
   type ContentKey,
   type ContentRevisionList,
   type ContentWriteResponse,
+  type FeedbackItem,
+  type FeedbackListResponse,
+  type FeedbackSubmitInput,
+  type FeedbackSubmitResponse,
   type GithubStatus,
   type GithubSyncResponse,
 } from "@portfolio/shared";
@@ -51,6 +60,7 @@ function mapApiErrorKind(status: number, code: string): ApiErrorKind {
       return "unauthorized";
     case "RATE_LIMITED":
     case "RATE_LIMIT_EXCEEDED":
+    case "FEEDBACK_BUSY":
       return "rate_limited";
     case "AUTH_NOT_CONFIGURED":
     case "GITHUB_NOT_CONFIGURED":
@@ -82,7 +92,7 @@ function mapApiErrorKind(status: number, code: string): ApiErrorKind {
 async function requestJson<T>(
   url: string,
   options: {
-    method: "GET" | "POST" | "PUT";
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     body?: unknown;
     headers?: Record<string, string>;
   },
@@ -268,5 +278,79 @@ export async function syncGithub(
       headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
     },
     GithubSyncResponseSchema,
+  );
+}
+
+export async function submitFeedback(
+  input: FeedbackSubmitInput,
+): Promise<ApiResult<FeedbackSubmitResponse>> {
+  const validated = FeedbackSubmitSchema.safeParse(input);
+  if (!validated.success) {
+    return {
+      ok: false,
+      kind: "validation_failed",
+      details: validated.error.issues.map((issue) => ({
+        path: issue.path.join(".") || "(root)",
+        message: issue.message,
+      })),
+    };
+  }
+
+  return requestJson(
+    "/api/feedback",
+    {
+      method: "POST",
+      body: input,
+    },
+    FeedbackSubmitResponseSchema,
+  );
+}
+
+export async function listFeedback(
+  options: { limit?: number; cursor?: string } = {},
+): Promise<ApiResult<FeedbackListResponse>> {
+  const params = new URLSearchParams();
+  if (options.limit !== undefined) {
+    params.set("limit", String(options.limit));
+  }
+  if (options.cursor) {
+    params.set("cursor", options.cursor);
+  }
+  const query = params.toString();
+  const url = query ? `/api/feedback?${query}` : "/api/feedback";
+  return requestJson(url, { method: "GET" }, FeedbackListResponseSchema);
+}
+
+export async function setFeedbackRead(
+  id: string,
+  read: boolean,
+  csrfToken: string,
+): Promise<ApiResult<FeedbackItem>> {
+  const validated = FeedbackPatchRequestSchema.safeParse({ read });
+  if (!validated.success) {
+    return { ok: false, kind: "bad_request" };
+  }
+  return requestJson(
+    `/api/feedback/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
+      body: validated.data,
+    },
+    FeedbackItemSchema,
+  );
+}
+
+export async function deleteFeedback(
+  id: string,
+  csrfToken: string,
+): Promise<ApiResult<FeedbackSubmitResponse>> {
+  return requestJson(
+    `/api/feedback/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+      headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
+    },
+    FeedbackSubmitResponseSchema,
   );
 }

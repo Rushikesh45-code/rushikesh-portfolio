@@ -3,6 +3,7 @@ import { env } from "./config/env.js";
 import { connectDb, disconnectDb } from "./lib/db.js";
 import { logger } from "./lib/logger.js";
 import { ensureContentIndexes } from "./models/content.js";
+import { ensureFeedbackIndexes } from "./models/feedback.js";
 import { ensureGithubIndexes } from "./models/github.js";
 import { ensureSessionIndexes } from "./models/session.js";
 
@@ -23,6 +24,7 @@ void connectDb(env.MONGODB_URI, {
     await ensureSessionIndexes(logger);
     await ensureContentIndexes(logger);
     await ensureGithubIndexes(logger);
+    await ensureFeedbackIndexes(logger);
   },
 });
 

@@ -120,6 +120,22 @@ const RawEnvSchema = z
       emptyToUndefined,
       z.coerce.number().int().min(1).default(360),
     ),
+    RESEND_API_KEY: z.preprocess(
+      emptyToUndefined,
+      z.string().trim().min(1).optional(),
+    ),
+    NOTIFY_EMAIL_TO: z.preprocess(
+      emptyToUndefined,
+      z.email().optional(),
+    ),
+    NOTIFY_EMAIL_FROM: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .min(1)
+        .default("Portfolio Feedback <onboarding@resend.dev>"),
+    ),
     SESSION_IDLE_MINUTES: z.preprocess(
       emptyToUndefined,
       z.coerce.number().int().min(1).default(120),
@@ -154,6 +170,21 @@ const RawEnvSchema = z
         });
       }
     }
+
+    if (data.RESEND_API_KEY && !data.NOTIFY_EMAIL_TO) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["NOTIFY_EMAIL_TO"],
+        message: "Required when RESEND_API_KEY is set",
+      });
+    }
+    if (!data.RESEND_API_KEY && data.NOTIFY_EMAIL_TO) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RESEND_API_KEY"],
+        message: "Required when NOTIFY_EMAIL_TO is set",
+      });
+    }
   });
 
 export interface Env {
@@ -170,6 +201,9 @@ export interface Env {
   GITHUB_TOKEN?: string;
   GITHUB_USERNAME: string;
   GITHUB_SYNC_TTL_MINUTES: number;
+  RESEND_API_KEY?: string;
+  NOTIFY_EMAIL_TO?: string;
+  NOTIFY_EMAIL_FROM: string;
   SESSION_IDLE_MINUTES: number;
   SESSION_ABSOLUTE_HOURS: number;
 }
@@ -212,6 +246,9 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): Env {
     GITHUB_TOKEN: result.data.GITHUB_TOKEN,
     GITHUB_USERNAME: result.data.GITHUB_USERNAME,
     GITHUB_SYNC_TTL_MINUTES: result.data.GITHUB_SYNC_TTL_MINUTES,
+    RESEND_API_KEY: result.data.RESEND_API_KEY,
+    NOTIFY_EMAIL_TO: result.data.NOTIFY_EMAIL_TO,
+    NOTIFY_EMAIL_FROM: result.data.NOTIFY_EMAIL_FROM,
     SESSION_IDLE_MINUTES: result.data.SESSION_IDLE_MINUTES,
     SESSION_ABSOLUTE_HOURS: result.data.SESSION_ABSOLUTE_HOURS,
   };

@@ -490,6 +490,94 @@ export const GithubSyncResponseSchema = z.object({
   totalContributions: z.number().int().min(0),
 });
 
+// eslint-disable-next-line no-control-regex
+const DISALLOWED_MESSAGE_CONTROL_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+// eslint-disable-next-line no-control-regex
+const ANY_CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
+
+export const FeedbackSubmitSchema = z.strictObject({
+  message: z
+    .string({ error: "Please write at least 10 characters." })
+    .refine((value) => !DISALLOWED_MESSAGE_CONTROL_REGEX.test(value), {
+      error: "Message contains unsupported control characters.",
+    })
+    .transform((value) => value.trim())
+    .pipe(
+      z
+        .string()
+        .min(10, { error: "Please write at least 10 characters." })
+        .max(1000, {
+          error: "That message is too long (max 1000 characters).",
+        }),
+    ),
+  name: z
+    .preprocess(
+      (value) => {
+        if (typeof value !== "string") return value;
+        if (ANY_CONTROL_CHAR_REGEX.test(value)) return value;
+        const trimmed = value.trim();
+        return trimmed === "" ? undefined : trimmed;
+      },
+      z
+        .string()
+        .refine((value) => !ANY_CONTROL_CHAR_REGEX.test(value), {
+          error: "Name contains unsupported control characters.",
+        })
+        .min(1)
+        .max(80, { error: "Name is too long (max 80 characters)." })
+        .optional(),
+    ),
+  email: z.preprocess(
+    (value) => {
+      if (typeof value !== "string") return value;
+      if (/[\r\n]/.test(value)) return value;
+      const trimmed = value.trim();
+      return trimmed === "" ? undefined : trimmed;
+    },
+    z
+      .string({ error: "That email address does not look right." })
+      .refine((value) => !/[\s\r\n]/.test(value), {
+        error: "That email address does not look right.",
+      })
+      .max(254, { error: "That email address does not look right." })
+      .pipe(z.email({ error: "That email address does not look right." }))
+      .optional(),
+  ),
+  website: z.string().optional(),
+  elapsedMs: z.number().finite().min(0).optional(),
+});
+
+export const FeedbackNotifyStatusSchema = z.enum([
+  "sent",
+  "failed",
+  "skipped",
+  "capped",
+]);
+
+export const FeedbackItemSchema = z.object({
+  id: z.string().min(1),
+  message: z.string().min(1),
+  name: z.string().min(1).optional(),
+  email: z.string().min(1).optional(),
+  createdAt: z.string().min(1),
+  readAt: z.string().min(1).nullable().optional(),
+  notify: FeedbackNotifyStatusSchema,
+});
+
+export const FeedbackListResponseSchema = z.object({
+  items: z.array(FeedbackItemSchema),
+  unreadCount: z.number().int().min(0),
+  nextCursor: z.string().min(1).optional(),
+});
+
+export const FeedbackPatchRequestSchema = z.strictObject({
+  read: z.boolean(),
+});
+
+export const FeedbackSubmitResponseSchema = z.object({
+  ok: z.literal(true),
+});
+
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
 export type AboutSection = z.infer<typeof AboutSectionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
@@ -547,3 +635,12 @@ export type GithubPublicResponse = z.infer<typeof GithubPublicResponseSchema>;
 export type GithubErrorKind = z.infer<typeof GithubErrorKindSchema>;
 export type GithubStatus = z.infer<typeof GithubStatusSchema>;
 export type GithubSyncResponse = z.infer<typeof GithubSyncResponseSchema>;
+export type FeedbackSubmitInput = z.input<typeof FeedbackSubmitSchema>;
+export type FeedbackSubmitData = z.infer<typeof FeedbackSubmitSchema>;
+export type FeedbackNotifyStatus = z.infer<typeof FeedbackNotifyStatusSchema>;
+export type FeedbackItem = z.infer<typeof FeedbackItemSchema>;
+export type FeedbackListResponse = z.infer<typeof FeedbackListResponseSchema>;
+export type FeedbackPatchRequest = z.infer<typeof FeedbackPatchRequestSchema>;
+export type FeedbackSubmitResponse = z.infer<
+  typeof FeedbackSubmitResponseSchema
+>;

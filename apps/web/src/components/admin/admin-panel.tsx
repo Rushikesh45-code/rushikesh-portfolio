@@ -11,13 +11,14 @@ import {
   type FormEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import type { ApiErrorKind } from "@/lib/api-client";
+import { listFeedback, type ApiErrorKind } from "@/lib/api-client";
 import { useAdmin } from "./admin-provider";
 import { CertificatesEditor } from "./editor/certificates-editor";
 import { EducationEditor } from "./editor/education-editor";
 import { ProjectsEditor } from "./editor/projects-editor";
 import { SiteEditor } from "./editor/site-editor";
 import { TechnologiesEditor } from "./editor/technologies-editor";
+import { FeedbackInbox } from "./feedback-inbox";
 import { GithubSyncSection } from "./github-sync-section";
 
 type AdminView =
@@ -26,7 +27,8 @@ type AdminView =
   | "projects"
   | "certificates"
   | "technologies"
-  | "education";
+  | "education"
+  | "feedback";
 type PendingLeaveAction = "back" | "close" | null;
 
 const FOCUSABLE_SELECTOR = [
@@ -40,7 +42,7 @@ const FOCUSABLE_SELECTOR = [
 
 const SECTION_ROWS: ReadonlyArray<{
   label: string;
-  view: Exclude<AdminView, "menu">;
+  view: Exclude<AdminView, "menu" | "feedback">;
 }> = [
   { label: "Projects", view: "projects" },
   { label: "Certificates", view: "certificates" },
@@ -107,6 +109,7 @@ export function AdminPanel() {
     sessionExpiredNote,
     signOutFailedNote,
     close,
+    expireSession,
     getReturnFocusTarget,
     signIn,
     signOut,
@@ -130,8 +133,15 @@ export function AdminPanel() {
   const [activeView, setActiveView] = useState<AdminView>("menu");
   const [editorDirty, setEditorDirty] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<PendingLeaveAction>(null);
+  const [unreadFeedbackCount, setUnreadFeedbackCount] = useState<number | null>(
+    null,
+  );
 
-  const isEditing = status === "owner" && activeView !== "menu";
+  const isSubView = status === "owner" && activeView !== "menu";
+  const isEditing =
+    status === "owner" &&
+    activeView !== "menu" &&
+    activeView !== "feedback";
 
   const requestLeave = useCallback(
     (action: "back" | "close") => {
@@ -167,8 +177,35 @@ export function AdminPanel() {
       setActiveView("menu");
       setEditorDirty(false);
       setPendingLeave(null);
+      setUnreadFeedbackCount(null);
     }
   }, [status]);
+
+  // Fetch unread feedback count only when signed-in owner opens the menu view.
+  useEffect(() => {
+    if (status !== "owner" || !isOpen || activeView !== "menu") {
+      return undefined;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      const result = await listFeedback({ limit: 1 });
+      if (cancelled) {
+        return;
+      }
+      if (!result.ok) {
+        if (result.kind === "unauthorized") {
+          expireSession();
+        }
+        return;
+      }
+      setUnreadFeedbackCount(result.data.unreadCount);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, expireSession, isOpen, status]);
 
   // Lock page scroll without layout shift while modal is open.
   useEffect(() => {
@@ -287,7 +324,7 @@ export function AdminPanel() {
   }
 
   const errorMessage = getSignInErrorMessage(signInError);
-  const dialogSizeClasses = isEditing
+  const dialogSizeClasses = isSubView
     ? "h-dvh max-h-dvh w-screen rounded-none md:h-[90svh] md:max-h-[90svh] md:w-[94vw] md:max-w-[960px] md:rounded-md"
     : "max-h-[85svh] w-full max-w-lg rounded-md";
 
@@ -306,7 +343,7 @@ export function AdminPanel() {
             }
           }}
           className={`fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs ${
-            isEditing ? "p-0 md:p-4" : "p-4"
+            isSubView ? "p-0 md:p-4" : "p-4"
           }`}
         >
           <motion.div
@@ -403,7 +440,17 @@ export function AdminPanel() {
               />
             )}
 
-            {!isEditing && (
+            {isSubView && activeView === "feedback" && (
+              <FeedbackInbox
+                onRequestBack={() => requestLeave("back")}
+                onRequestClose={() => requestLeave("close")}
+                onUnreadCountChange={setUnreadFeedbackCount}
+                closeButtonRef={closeButtonRef}
+                titleId={titleId}
+              />
+            )}
+
+            {!isSubView && (
               <>
                 <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
                   <div className="space-y-0.5">
@@ -500,6 +547,16 @@ export function AdminPanel() {
                             </button>
                           </li>
                         ))}
+                        <li>
+                          <button
+                            type="button"
+                            disabled
+                            className="flex w-full cursor-not-allowed items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-muted/85 opacity-75"
+                          >
+                            <span>Feedback</span>
+                            <LockIcon />
+                          </button>
+                        </li>
                         <li>
                           <button
                             type="button"
@@ -608,6 +665,26 @@ export function AdminPanel() {
                             </button>
                           </li>
                         ))}
+                        <li>
+                          <button
+                            type="button"
+                            onClick={() => setActiveView("feedback")}
+                            className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface hover:text-gold"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span>Feedback</span>
+                              {unreadFeedbackCount !== null &&
+                                unreadFeedbackCount > 0 && (
+                                  <span className="rounded-sm border border-gold/50 bg-gold/15 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-gold">
+                                    {unreadFeedbackCount} unread
+                                  </span>
+                                )}
+                            </span>
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-gold">
+                              Open &rarr;
+                            </span>
+                          </button>
+                        </li>
                       </ul>
 
                       <GithubSyncSection />

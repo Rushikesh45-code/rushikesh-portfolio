@@ -8,6 +8,14 @@ import { env, type Env } from "./config/env.js";
 import { MongoContentStore, type ContentStore } from "./lib/content-store.js";
 import { getDbState, pingDb, type DbDependency } from "./lib/db.js";
 import {
+  ResendFeedbackNotifier,
+  type FeedbackNotifier,
+} from "./lib/feedback-notifier.js";
+import {
+  MongoFeedbackStore,
+  type FeedbackStore,
+} from "./lib/feedback-store.js";
+import {
   HttpGithubClient,
   type GithubClient,
 } from "./lib/github-client.js";
@@ -28,6 +36,7 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { getRequestId, requestIdMiddleware } from "./middleware/request-id.js";
 import { createAuthRouter, FailedLoginTracker } from "./routes/auth.js";
 import { createContentRouter } from "./routes/content.js";
+import { createFeedbackRouter } from "./routes/feedback.js";
 import { createGithubRouter } from "./routes/github.js";
 import { createHealthRouter } from "./routes/health.js";
 
@@ -39,6 +48,8 @@ export interface CreateAppDeps {
   contentStore?: ContentStore;
   githubStore?: GithubStore;
   githubClient?: GithubClient;
+  feedbackStore?: FeedbackStore;
+  feedbackNotifier?: FeedbackNotifier;
   siteNotifier?: SiteNotifier;
   now?: () => number;
   rateLimit?: {
@@ -56,6 +67,14 @@ export interface CreateAppDeps {
   githubSyncRateLimit?: {
     windowMs?: number;
     limit?: number;
+  };
+  feedbackRateLimit?: {
+    windowMs?: number;
+    limit?: number;
+  };
+  feedbackLimits?: {
+    maxPerIpDay?: number;
+    maxGlobalDay?: number;
   };
   loginBackoffMs?: number;
   failedLoginTracker?: FailedLoginTracker;
@@ -108,6 +127,18 @@ export function createApp(deps: CreateAppDeps = {}): Express {
       ? new HttpGithubClient({ token: activeEnv.GITHUB_TOKEN })
       : undefined);
   const activeNow = deps.now ?? (() => Date.now());
+  const activeFeedbackStore: FeedbackStore =
+    deps.feedbackStore ?? new MongoFeedbackStore();
+  const activeFeedbackNotifier: FeedbackNotifier =
+    deps.feedbackNotifier ??
+    new ResendFeedbackNotifier({
+      apiKey: activeEnv.RESEND_API_KEY,
+      toEmail: activeEnv.NOTIFY_EMAIL_TO,
+      fromEmail: activeEnv.NOTIFY_EMAIL_FROM,
+      feedbackStore: activeFeedbackStore,
+      logger: activeLogger,
+      now: activeNow,
+    });
   const failedLoginTracker =
     deps.failedLoginTracker ?? new FailedLoginTracker();
 
@@ -143,6 +174,13 @@ export function createApp(deps: CreateAppDeps = {}): Express {
       customProps: (_req, res) => ({
         requestId: getRequestId(res as Response),
       }),
+      serializers: {
+        req: (req: Request) => ({
+          id: (req as Request & { id?: unknown }).id,
+          method: req.method,
+          url: req.url,
+        }),
+      },
     }),
   );
 
@@ -194,6 +232,14 @@ export function createApp(deps: CreateAppDeps = {}): Express {
     next();
   });
 
+  app.post(
+    "/api/feedback",
+    express.json({
+      limit: "8kb",
+      type: "application/json",
+    }),
+  );
+
   app.use(
     express.json({
       limit: "100kb",
@@ -229,6 +275,17 @@ export function createApp(deps: CreateAppDeps = {}): Express {
       siteNotifier: activeSiteNotifier,
       now: activeNow,
       syncRateLimit: deps.githubSyncRateLimit,
+    }),
+  );
+  app.use(
+    createFeedbackRouter({
+      env: activeEnv,
+      logger: activeLogger,
+      feedbackStore: activeFeedbackStore,
+      feedbackNotifier: activeFeedbackNotifier,
+      now: activeNow,
+      feedbackRateLimit: deps.feedbackRateLimit,
+      feedbackLimits: deps.feedbackLimits,
     }),
   );
   app.use(

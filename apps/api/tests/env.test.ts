@@ -135,4 +135,40 @@ describe("env validation", () => {
     expect(userMsg).toContain("GITHUB_USERNAME");
     expect(userMsg).not.toContain(badUsername);
   });
+
+  it("requires both RESEND_API_KEY and NOTIFY_EMAIL_TO when either is set and defaults NOTIFY_EMAIL_FROM", () => {
+    const fakeKey = "re_test_fake_key_12345";
+    let keyOnlyMsg = "";
+    try {
+      parseEnv({
+        NODE_ENV: "development",
+        RESEND_API_KEY: fakeKey,
+      });
+    } catch (error) {
+      keyOnlyMsg = error instanceof Error ? error.message : String(error);
+    }
+    expect(keyOnlyMsg).toContain("NOTIFY_EMAIL_TO");
+    expect(keyOnlyMsg).not.toContain(fakeKey);
+
+    let emailOnlyMsg = "";
+    try {
+      parseEnv({
+        NODE_ENV: "development",
+        NOTIFY_EMAIL_TO: "owner@example.test",
+      });
+    } catch (error) {
+      emailOnlyMsg = error instanceof Error ? error.message : String(error);
+    }
+    expect(emailOnlyMsg).toContain("RESEND_API_KEY");
+    expect(emailOnlyMsg).not.toContain("owner@example.test");
+
+    const parsed = parseEnv({
+      NODE_ENV: "development",
+      RESEND_API_KEY: fakeKey,
+      NOTIFY_EMAIL_TO: "owner@example.test",
+    });
+    expect(parsed.NOTIFY_EMAIL_FROM).toBe(
+      "Portfolio Feedback <onboarding@resend.dev>",
+    );
+  });
 });

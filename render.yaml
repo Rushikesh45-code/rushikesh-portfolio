@@ -30,3 +30,9 @@ services:
         value: Rushikesh45-code
       - key: GITHUB_SYNC_TTL_MINUTES
         value: "360"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: NOTIFY_EMAIL_TO
+        sync: false
+      - key: NOTIFY_EMAIL_FROM
+        sync: false

@@ -13,6 +13,7 @@ import {
 import { AdminProvider } from "@/components/admin/admin-provider";
 import { ContactEmail } from "@/components/contact-email";
 import { EducationClimb } from "@/components/education-climb";
+import { FeedbackSection } from "@/components/feedback-section";
 import { GithubActivity } from "@/components/github-activity";
 import { HeroAscii } from "@/components/hero-ascii";
 import { HighlightedText } from "@/components/highlighted-text";
@@ -439,6 +440,8 @@ export default async function HomePage() {
               </div>
             </section>
           </Reveal>
+
+          <FeedbackSection />
         </div>
       </main>
 
