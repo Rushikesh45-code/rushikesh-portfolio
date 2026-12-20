@@ -1,0 +1,44 @@
+.gh-cell {
+  position: relative;
+  display: block;
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  padding: 0;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.gh-cell[data-level="0"] {
+  border: 1px solid #26262a;
+}
+
+.gh-cell:hover,
+.gh-cell:focus-visible,
+.gh-cell[data-selected="true"],
+.gh-cell[data-focused="true"] {
+  outline: 1.5px solid #d9a441;
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.gh-grid[data-filter-level="0"] .gh-cell:not([data-level="0"]),
+.gh-grid[data-filter-level="1"] .gh-cell:not([data-level="1"]),
+.gh-grid[data-filter-level="2"] .gh-cell:not([data-level="2"]),
+.gh-grid[data-filter-level="3"] .gh-cell:not([data-level="3"]),
+.gh-grid[data-filter-level="4"] .gh-cell:not([data-level="4"]),
+.gh-cell[data-month-dimmed="true"] {
+  opacity: 0.18;
+}
+
+.gh-tooltip {
+  transition: opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-cell,
+  .gh-tooltip {
+    transition: none;
+  }
+}

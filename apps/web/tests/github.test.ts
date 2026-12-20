@@ -7,9 +7,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getGithubSnapshot } from "@/lib/github";
 import {
   buildGrid,
+  clampTooltip,
   formatDay,
+  formatTooltip,
   levelColor,
   monthLabels,
+  moveFocus,
+  sumForMonth,
 } from "@/lib/github-heatmap";
 import { findPinnedForProject, normalizeRepoUrl } from "@/lib/repo-match";
 
@@ -75,6 +79,161 @@ describe("github-heatmap helpers", () => {
       { monthKey: "2026-01", label: "Jan 2026", count: 6 },
       { monthKey: "2026-02", label: "Feb 2026", count: 6 },
     ]);
+  });
+
+  it("formatTooltip handles zero, singular, and plural counts in UTC", () => {
+    expect(formatTooltip({ date: "2026-12-14", count: 0 })).toBe(
+      "No contributions on Mon, 14 Dec 2026",
+    );
+    expect(formatTooltip({ date: "2026-12-15", count: 1 })).toBe(
+      "1 contribution on Tue, 15 Dec 2026",
+    );
+    expect(formatTooltip({ date: "2026-01-04", count: 5 })).toBe(
+      "5 contributions on Sun, 4 Jan 2026",
+    );
+    expect(formatTooltip({ date: "bad-date", count: 0 })).toBe(
+      "No contributions on bad-date",
+    );
+  });
+
+  it("sumForMonth sums contributions across split weeks and returns 0 for missing months or empty data", () => {
+    const weeks = [
+      {
+        days: [
+          { date: "2026-01-31", count: 3, level: 2 },
+          { date: "2026-02-01", count: 4, level: 2 },
+        ],
+      },
+      {
+        days: [
+          { date: "2026-02-08", count: 5, level: 3 },
+          { date: "2026-02-15", count: 0, level: 0 },
+        ],
+      },
+    ];
+
+    expect(sumForMonth(weeks, 2026, 1)).toBe(3);
+    expect(sumForMonth(weeks, 2026, 2)).toBe(9);
+    expect(sumForMonth(weeks, 2026, 3)).toBe(0);
+    expect(sumForMonth([], 2026, 1)).toBe(0);
+  });
+
+  it("moveFocus handles all navigation keys, partial weeks, empty days, and edge clamping", () => {
+    // Col 0: partial week (Thu=4, Fri=5, Sat=6)
+    // Col 1..4: full or partial weeks, Col 2 intentionally empty to test skipping empty col
+    // Col 5: partial last week (Sun=0, Mon=1)
+    const calendar: GithubContributionCalendar = {
+      totalContributions: 10,
+      weeks: [
+        {
+          days: [
+            { date: "2026-01-01", count: 1, level: 1 }, // row 4 (Thu)
+            { date: "2026-01-02", count: 0, level: 0 }, // row 5 (Fri)
+            { date: "2026-01-03", count: 2, level: 1 }, // row 6 (Sat)
+          ],
+        },
+        {
+          days: [
+            { date: "2026-01-04", count: 0, level: 0 }, // row 0
+            { date: "2026-01-05", count: 1, level: 1 }, // row 1
+            { date: "2026-01-06", count: 0, level: 0 }, // row 2
+            { date: "2026-01-07", count: 1, level: 1 }, // row 3
+            { date: "2026-01-08", count: 1, level: 1 }, // row 4
+            { date: "2026-01-09", count: 0, level: 0 }, // row 5
+            { date: "2026-01-10", count: 0, level: 0 }, // row 6
+          ],
+        },
+        { days: [] }, // empty col 2
+        {
+          days: [
+            { date: "2026-01-18", count: 1, level: 1 }, // col 3, row 0
+            { date: "2026-01-24", count: 1, level: 1 }, // col 3, row 6
+          ],
+        },
+        {
+          days: [
+            { date: "2026-01-25", count: 1, level: 1 }, // col 4, row 0
+          ],
+        },
+        {
+          days: [
+            { date: "2026-02-01", count: 1, level: 1 }, // col 5, row 0 (Sun)
+            { date: "2026-02-02", count: 1, level: 1 }, // col 5, row 1 (Mon)
+          ],
+        },
+      ],
+    };
+
+    const grid = buildGrid(calendar);
+
+    // Partial first week edges & Home/End
+    expect(moveFocus(grid, { col: 0, row: 4 }, "ArrowLeft")).toEqual({ col: 0, row: 4 });
+    expect(moveFocus(grid, { col: 0, row: 4 }, "ArrowUp")).toEqual({ col: 0, row: 4 });
+    expect(moveFocus(grid, { col: 0, row: 5 }, "Home")).toEqual({ col: 0, row: 4 });
+    expect(moveFocus(grid, { col: 0, row: 4 }, "End")).toEqual({ col: 0, row: 6 });
+
+    // Moving left from col 1, row 1 into partial col 0 snaps to closest day (row 4)
+    expect(moveFocus(grid, { col: 1, row: 1 }, "ArrowLeft")).toEqual({ col: 0, row: 4 });
+
+    // ArrowRight skips empty col 2 cleanly
+    expect(moveFocus(grid, { col: 1, row: 0 }, "ArrowRight")).toEqual({ col: 3, row: 0 });
+    expect(moveFocus(grid, { col: 1, row: 0 }, "ArrowDown")).toEqual({ col: 1, row: 1 });
+
+    // PageDown / PageUp jump up to 4 weeks and clamp at ends
+    expect(moveFocus(grid, { col: 0, row: 4 }, "PageDown")).toEqual({ col: 4, row: 0 });
+    expect(moveFocus(grid, { col: 5, row: 0 }, "PageUp")).toEqual({ col: 1, row: 0 });
+    expect(moveFocus(grid, { col: 1, row: 2 }, "PageUp")).toEqual({ col: 0, row: 4 });
+
+    // Last day clamping on partial last week
+    expect(moveFocus(grid, { col: 5, row: 1 }, "ArrowRight")).toEqual({ col: 5, row: 1 });
+    expect(moveFocus(grid, { col: 5, row: 1 }, "ArrowDown")).toEqual({ col: 5, row: 1 });
+    expect(moveFocus(grid, { col: 5, row: 0 }, "End")).toEqual({ col: 5, row: 1 });
+
+    // Empty grid safety & unknown key
+    const emptyGrid = buildGrid({ totalContributions: 0, weeks: [] });
+    expect(moveFocus(emptyGrid, { col: 0, row: 0 }, "ArrowRight")).toEqual({ col: 0, row: 0 });
+    expect(moveFocus(grid, { col: 1, row: 1 }, "Enter")).toEqual({ col: 1, row: 1 });
+  });
+
+  it("clampTooltip positions above when space allows, flips below near top edge, and clamps horizontally", () => {
+    const container = { left: 10, top: 20, width: 320, height: 180 };
+    const tipSize = { width: 140, height: 28 };
+
+    // Center cell -> top placement centered
+    const center = clampTooltip(
+      { left: 165, top: 100, width: 11, height: 11 },
+      tipSize,
+      container,
+    );
+    expect(center.placement).toBe("top");
+    expect(center.left).toBe(100.5);
+    expect(center.top).toBe(64);
+
+    // Near left edge -> clamped to container.left + 4
+    const leftEdge = clampTooltip(
+      { left: 12, top: 100, width: 11, height: 11 },
+      tipSize,
+      container,
+    );
+    expect(leftEdge.left).toBe(14);
+    expect(leftEdge.placement).toBe("top");
+
+    // Near right edge -> clamped to container.left + container.width - tipSize.width - 4
+    const rightEdge = clampTooltip(
+      { left: 315, top: 100, width: 11, height: 11 },
+      tipSize,
+      container,
+    );
+    expect(rightEdge.left).toBe(186);
+
+    // Near top edge -> flips below
+    const topEdge = clampTooltip(
+      { left: 165, top: 28, width: 11, height: 11 },
+      tipSize,
+      container,
+    );
+    expect(topEdge.placement).toBe("bottom");
+    expect(topEdge.top).toBe(47);
   });
 });
 
