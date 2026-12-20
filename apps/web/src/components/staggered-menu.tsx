@@ -604,6 +604,9 @@ export const StaggeredMenu = ({
             {items && items.length ? (
               items.map((it, idx) => (
                 <li className="sm-panel-itemWrap" key={it.label + idx}>
+                  {activeIndex === idx && (
+                    <span className="sm-active-dot" aria-hidden="true" />
+                  )}
                   <a
                     className="sm-panel-item"
                     href={it.link}
@@ -612,9 +615,8 @@ export const StaggeredMenu = ({
                     data-active={activeIndex === idx ? 'true' : undefined}
                     onClick={e => handleItemLinkClick(e, it, idx)}
                   >
-                    <span className="sm-panel-itemLabel">
-                      {activeIndex === idx && <span className="sm-active-dot" aria-hidden="true" />}
-                      {it.label}
+                    <span className="sm-panel-itemClip">
+                      <span className="sm-panel-itemLabel">{it.label}</span>
                     </span>
                   </a>
                 </li>
