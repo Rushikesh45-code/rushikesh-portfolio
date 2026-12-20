@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  extractDriveFileId,
   isSafeExternalOrLocalHref,
   type Certificate,
 } from "@portfolio/shared";
@@ -32,30 +33,11 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 
-const SAFE_DRIVE_ID_REGEX = /^[A-Za-z0-9_-]+$/;
 const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp)$/i;
 
 const emptySubscribe = () => () => {};
 const getClientMounted = () => true;
 const getServerMounted = () => false;
-
-function extractDriveFileId(rawUrl: string): string | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.hostname !== "drive.google.com") {
-      return null;
-    }
-
-    const pathMatch = parsed.pathname.match(/^\/file\/d\/([^/]+)/);
-    const id = pathMatch?.[1] ?? parsed.searchParams.get("id");
-    if (!id || !SAFE_DRIVE_ID_REGEX.test(id)) {
-      return null;
-    }
-    return id;
-  } catch {
-    return null;
-  }
-}
 
 function isImageUrl(rawUrl: string): boolean {
   try {

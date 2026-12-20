@@ -4,7 +4,6 @@ import {
   TechnologiesFileSchema,
   type Project,
   type ProjectLink,
-  type ProjectMedia,
   type ProjectsFile,
   type Technology,
 } from "@portfolio/shared";
@@ -25,6 +24,7 @@ import {
   TextField,
   ToggleField,
 } from "./fields";
+import { ProjectMediaEditor } from "./project-media-editor";
 import { useContentDocument } from "./use-content-document";
 
 interface ProjectsEditorProps {
@@ -48,17 +48,6 @@ const LINK_KIND_OPTIONS = [
   { value: "video", label: "Video" },
   { value: "live", label: "Live" },
   { value: "docs", label: "Docs" },
-] as const;
-
-const MEDIA_TYPE_OPTIONS = [
-  { value: "image", label: "Image" },
-  { value: "video", label: "Video" },
-  { value: "placeholder", label: "Placeholder" },
-] as const;
-
-const VIDEO_PROVIDER_OPTIONS = [
-  { value: "youtube", label: "YouTube" },
-  { value: "drive", label: "Google Drive" },
 ] as const;
 
 function makeUniqueId(base: string, existingIds: ReadonlySet<string>): string {
@@ -883,152 +872,17 @@ export function ProjectsEditor({
                     )}
                   />
 
-                  <ObjectListField<ProjectMedia>
-                    label="Media"
-                    fieldPath={`${prefix}.media`}
-                    addLabel="Add media"
+                  <ProjectMediaEditor
+                    fieldPrefix={`${prefix}.media`}
                     disabled={doc.saving}
                     items={selectedProject.media ?? []}
                     errorsByPath={errors}
-                    createEmpty={() => ({
-                      type: "placeholder",
-                      caption: "",
-                    })}
-                    isNonEmpty={(item) => {
-                      if (item.type === "image") {
-                        return (
-                          item.src.trim().length > 0 ||
-                          item.alt.trim().length > 0
-                        );
-                      }
-                      if (item.type === "video") {
-                        return (
-                          item.id.trim().length > 0 ||
-                          item.title.trim().length > 0
-                        );
-                      }
-                      return item.caption.trim().length > 0;
-                    }}
                     onChange={(nextMedia) =>
                       updateSelectedProject((current) => ({
                         ...current,
                         media: nextMedia,
                       }))
                     }
-                    renderItem={(item, idx, updateItem) => (
-                      <div className="space-y-3">
-                        <SelectField
-                          label="Media type"
-                          fieldPath={`${prefix}.media.${idx}.type`}
-                          options={MEDIA_TYPE_OPTIONS}
-                          required
-                          disabled={doc.saving}
-                          value={item.type}
-                          error={errors[`${prefix}.media.${idx}.type`]}
-                          onChange={(value) => {
-                            if (value === "image") {
-                              updateItem({ type: "image", src: "", alt: "" });
-                            } else if (value === "video") {
-                              updateItem({
-                                type: "video",
-                                provider: "youtube",
-                                id: "",
-                                title: "",
-                              });
-                            } else {
-                              updateItem({
-                                type: "placeholder",
-                                caption: "",
-                              });
-                            }
-                          }}
-                        />
-
-                        {item.type === "image" && (
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <TextField
-                              label="Image URL (https:// or /path)"
-                              fieldPath={`${prefix}.media.${idx}.src`}
-                              type="url"
-                              required
-                              disabled={doc.saving}
-                              value={item.src}
-                              error={errors[`${prefix}.media.${idx}.src`]}
-                              onChange={(value) =>
-                                updateItem({ ...item, src: value })
-                              }
-                            />
-                            <TextField
-                              label="Alt text"
-                              fieldPath={`${prefix}.media.${idx}.alt`}
-                              required
-                              disabled={doc.saving}
-                              value={item.alt}
-                              error={errors[`${prefix}.media.${idx}.alt`]}
-                              onChange={(value) =>
-                                updateItem({ ...item, alt: value })
-                              }
-                            />
-                          </div>
-                        )}
-
-                        {item.type === "video" && (
-                          <div className="grid gap-3 sm:grid-cols-3">
-                            <SelectField
-                              label="Provider"
-                              fieldPath={`${prefix}.media.${idx}.provider`}
-                              options={VIDEO_PROVIDER_OPTIONS}
-                              required
-                              disabled={doc.saving}
-                              value={item.provider}
-                              error={errors[`${prefix}.media.${idx}.provider`]}
-                              onChange={(value) =>
-                                updateItem({
-                                  ...item,
-                                  provider: value as "youtube" | "drive",
-                                })
-                              }
-                            />
-                            <TextField
-                              label="Video ID"
-                              fieldPath={`${prefix}.media.${idx}.id`}
-                              required
-                              disabled={doc.saving}
-                              value={item.id}
-                              error={errors[`${prefix}.media.${idx}.id`]}
-                              onChange={(value) =>
-                                updateItem({ ...item, id: value })
-                              }
-                            />
-                            <TextField
-                              label="Title"
-                              fieldPath={`${prefix}.media.${idx}.title`}
-                              required
-                              disabled={doc.saving}
-                              value={item.title}
-                              error={errors[`${prefix}.media.${idx}.title`]}
-                              onChange={(value) =>
-                                updateItem({ ...item, title: value })
-                              }
-                            />
-                          </div>
-                        )}
-
-                        {item.type === "placeholder" && (
-                          <TextField
-                            label="Caption"
-                            fieldPath={`${prefix}.media.${idx}.caption`}
-                            required
-                            disabled={doc.saving}
-                            value={item.caption}
-                            error={errors[`${prefix}.media.${idx}.caption`]}
-                            onChange={(value) =>
-                              updateItem({ ...item, caption: value })
-                            }
-                          />
-                        )}
-                      </div>
-                    )}
                   />
                 </div>
               </details>

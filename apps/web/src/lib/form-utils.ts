@@ -688,14 +688,35 @@ function cleanMedia(
   }
   return media.map((item) => {
     if (item.type === "image") {
-      return { type: "image", src: item.src, alt: item.alt };
+      const caption = cleanOptionalString(item.caption);
+      const src = cleanOptionalString(item.src);
+      const id = cleanOptionalString(item.id);
+      if (item.provider === "drive" && id !== undefined) {
+        return {
+          type: "image",
+          provider: "drive",
+          id,
+          alt: item.alt,
+          ...(caption !== undefined ? { caption } : {}),
+        };
+      }
+      return {
+        type: "image",
+        ...(src !== undefined ? { src } : {}),
+        ...(item.provider !== undefined ? { provider: item.provider } : {}),
+        ...(id !== undefined ? { id } : {}),
+        alt: item.alt,
+        ...(caption !== undefined ? { caption } : {}),
+      };
     }
     if (item.type === "video") {
+      const caption = cleanOptionalString(item.caption);
       return {
         type: "video",
         provider: item.provider,
         id: item.id,
         title: item.title,
+        ...(caption !== undefined ? { caption } : {}),
       };
     }
     return { type: "placeholder", caption: item.caption };

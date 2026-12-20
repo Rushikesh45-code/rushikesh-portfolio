@@ -107,22 +107,76 @@ export const ProjectContributionSchema = z.object({
   modules: z.array(z.string().min(1)).optional(),
 });
 
-export const ProjectMediaSchema = z.discriminatedUnion("type", [
-  z.object({
+const MediaIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,}$/, {
+  error:
+    "Media ID must be at least 10 letters, numbers, underscores, or hyphens",
+});
+
+export const ProjectMediaImageSchema = z
+  .object({
     type: z.literal("image"),
-    src: SafeContentUrlSchema,
+    src: SafeContentUrlSchema.optional(),
+    provider: z.literal("drive").optional(),
+    id: MediaIdSchema.optional(),
     alt: z.string().min(1),
-  }),
-  z.object({
-    type: z.literal("video"),
-    provider: z.enum(["youtube", "drive"]),
-    id: z.string().min(1),
-    title: z.string().min(1),
-  }),
-  z.object({
-    type: z.literal("placeholder"),
-    caption: z.string().min(1),
-  }),
+    caption: z.string().min(1).max(120).optional(),
+  })
+  .superRefine((val, ctx) => {
+    const hasSrc = val.src !== undefined;
+    const hasProvider = val.provider !== undefined;
+    const hasId = val.id !== undefined;
+    const hasDrive = hasProvider && hasId;
+
+    if (hasSrc && (hasProvider || hasId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["src"],
+        message: "Image cannot set both a URL (src) and a Drive provider/ID",
+      });
+      return;
+    }
+
+    if (!hasSrc && !hasDrive) {
+      if (hasProvider && !hasId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["id"],
+          message: "Google Drive image requires a file ID",
+        });
+      } else if (!hasProvider && hasId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["provider"],
+          message: 'Google Drive image requires provider "drive"',
+        });
+      } else {
+        ctx.addIssue({
+          code: "custom",
+          path: ["id"],
+          message:
+            "Image requires either a URL (src) or a Google Drive file ID",
+        });
+      }
+    }
+  });
+
+export const ProjectMediaVideoSchema = z.object({
+  type: z.literal("video"),
+  provider: z.enum(["youtube", "drive"]),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  caption: z.string().min(1).max(120).optional(),
+});
+
+export const ProjectMediaPlaceholderSchema = z.object({
+  type: z.literal("placeholder"),
+  caption: z.string().min(1),
+});
+
+export const ProjectMediaSchema = z.discriminatedUnion("type", [
+  ProjectMediaImageSchema,
+  ProjectMediaVideoSchema,
+  ProjectMediaPlaceholderSchema,
 ]);
 
 export const ProjectSchema = z.object({

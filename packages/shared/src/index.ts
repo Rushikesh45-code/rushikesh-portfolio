@@ -39,7 +39,10 @@ export {
   ProjectContributionSchema,
   ProjectLinkKindSchema,
   ProjectLinkSchema,
+  ProjectMediaImageSchema,
+  ProjectMediaPlaceholderSchema,
   ProjectMediaSchema,
+  ProjectMediaVideoSchema,
   ProjectOwnershipSchema,
   ProjectSchema,
   ProjectsFileSchema,
@@ -54,6 +57,16 @@ export {
   isSafeExternalOrLocalHref,
   isTodoPlaceholder,
 } from "./schemas.js";
+
+export {
+  MEDIA_ID_REGEX,
+  driveImageUrl,
+  driveVideoThumbUrl,
+  extractDriveFileId,
+  parseMediaLink,
+  youtubeThumbUrl,
+  type ParsedMediaLink,
+} from "./media.js";
 
 export type {
   AboutSection,

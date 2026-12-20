@@ -8,16 +8,16 @@ import {
   type ProjectLinkKind,
 } from "@portfolio/shared";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import Image from "next/image";
 import {
   useEffect,
   useId,
   useRef,
+  useState,
   useSyncExternalStore,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { VideoEmbed } from "@/components/video-embed";
+import { ProjectMediaGallery } from "@/components/project-media-gallery";
 import { findPinnedByHref } from "@/lib/repo-match";
 
 interface ProjectModalProps {
@@ -78,6 +78,11 @@ export function ProjectModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+
+  useEffect(() => {
+    setViewerOpen(false);
+  }, [project?.id]);
 
   // Lock page scroll without layout shift while modal is open.
   useEffect(() => {
@@ -121,7 +126,7 @@ export function ProjectModal({
 
   // Handle Escape and keep Tab / Shift+Tab trapped inside the dialog.
   useEffect(() => {
-    if (!project) {
+    if (!project || viewerOpen) {
       return undefined;
     }
 
@@ -173,7 +178,7 @@ export function ProjectModal({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [project, onClose]);
+  }, [project, viewerOpen, onClose]);
 
   if (!isMounted) {
     return null;
@@ -209,7 +214,10 @@ export function ProjectModal({
           return showDevTodo;
         }
         if (item.type === "image") {
-          return isSafeExternalOrLocalHref(item.src);
+          if (item.provider === "drive" && item.id) {
+            return true;
+          }
+          return item.src ? isSafeExternalOrLocalHref(item.src) : false;
         }
         return true;
       })
@@ -240,7 +248,7 @@ export function ProjectModal({
           exit={{ opacity: 0 }}
           transition={{ duration: prefersReducedMotion ? 0.12 : 0.2 }}
           onClick={(event) => {
-            if (event.target === event.currentTarget) {
+            if (event.target === event.currentTarget && !viewerOpen) {
               onClose();
             }
           }}
@@ -453,51 +461,15 @@ export function ProjectModal({
                 )}
 
                 {mediaItems.length > 0 && (
-                  <section className="space-y-3">
+                  <section className="min-w-0 space-y-3">
                     <h3 className="font-mono text-xs uppercase tracking-widest text-muted">
                       Media
                     </h3>
-                    <div className="space-y-4">
-                      {mediaItems.map((item, idx) => {
-                        if (item.type === "video") {
-                          return (
-                            <VideoEmbed
-                              key={`media-video-${item.provider}-${item.id}-${idx}`}
-                              provider={item.provider}
-                              id={item.id}
-                              title={item.title}
-                              fallbackHref={primaryVideoHref}
-                            />
-                          );
-                        }
-
-                        if (item.type === "image") {
-                          return (
-                            <div
-                              key={`media-image-${idx}`}
-                              className="relative aspect-video w-full overflow-hidden rounded-md border border-border bg-bg"
-                            >
-                              <Image
-                                src={item.src}
-                                alt={item.alt}
-                                fill
-                                sizes="(max-width: 768px) 100vw, 768px"
-                                className="object-cover"
-                              />
-                            </div>
-                          );
-                        }
-
-                        return (
-                          <div
-                            key={`media-placeholder-${idx}`}
-                            className="flex aspect-video w-full items-center justify-center rounded-md border border-dashed border-border bg-bg/60 px-4 text-center font-mono text-xs text-muted"
-                          >
-                            {item.caption}
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <ProjectMediaGallery
+                      media={mediaItems}
+                      primaryVideoHref={primaryVideoHref}
+                      onViewerOpenChange={setViewerOpen}
+                    />
                   </section>
                 )}
 

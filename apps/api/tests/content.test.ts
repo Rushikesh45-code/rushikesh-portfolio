@@ -602,4 +602,111 @@ describe("content API & seeding", () => {
     expect(joinedLogs).not.toContain(secretMarker);
     expect(joinedLogs).not.toContain(originMarker);
   });
+
+  it("accepts legacy src images and Drive provider/id images while rejecting images that set both src and id", async () => {
+    const { app, contentStore } = buildApp();
+    await seedContent({ contentDir: path.resolve(CONTENT_DIR), contentStore });
+    const { cookie, csrfToken } = await loginAsOwner(app);
+
+    const oldShapedPut = await request(app)
+      .put("/api/content/projects")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({
+        data: {
+          projects: [
+            {
+              id: "legacy-proj",
+              slug: "legacy-proj",
+              title: "Legacy Project",
+              summary: "Uses legacy src media image.",
+              tags: ["Python"],
+              featured: true,
+              media: [
+                {
+                  type: "image",
+                  src: "/screenshots/demo.png",
+                  alt: "Legacy screenshot",
+                },
+              ],
+            },
+          ],
+        },
+        expectedVersion: 1,
+      });
+    expect(oldShapedPut.status).toBe(200);
+
+    const newShapedPut = await request(app)
+      .put("/api/content/projects")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({
+        data: {
+          projects: [
+            {
+              id: "drive-proj",
+              slug: "drive-proj",
+              title: "Drive Project",
+              summary: "Uses Drive image id and video caption.",
+              tags: ["Node.js"],
+              featured: true,
+              media: [
+                {
+                  type: "image",
+                  provider: "drive",
+                  id: "1jaoQJ1cN5_sZD8ceLOuJ5B7b3lTg8yc1",
+                  alt: "Dashboard screenshot",
+                  caption: "Overview screen",
+                },
+                {
+                  type: "video",
+                  provider: "youtube",
+                  id: "ucjTYSVwFAU",
+                  title: "Project walkthrough",
+                  caption: "CLI demo",
+                },
+              ],
+            },
+          ],
+        },
+        expectedVersion: 2,
+      });
+    expect(newShapedPut.status).toBe(200);
+
+    const bothFieldsPut = await request(app)
+      .put("/api/content/projects")
+      .set("Origin", "http://localhost:3000")
+      .set("Cookie", cookie)
+      .set("x-csrf-token", csrfToken)
+      .send({
+        data: {
+          projects: [
+            {
+              id: "bad-proj",
+              slug: "bad-proj",
+              title: "Bad Media Project",
+              summary: "Sets both src and id.",
+              tags: ["Go"],
+              featured: true,
+              media: [
+                {
+                  type: "image",
+                  src: "/screenshots/demo.png",
+                  provider: "drive",
+                  id: "1jaoQJ1cN5_sZD8ceLOuJ5B7b3lTg8yc1",
+                  alt: "Ambiguous image",
+                },
+              ],
+            },
+          ],
+        },
+        expectedVersion: 3,
+      });
+    expect(bothFieldsPut.status).toBe(400);
+    expect(ApiErrorSchema.parse(bothFieldsPut.body).error.code).toBe(
+      "VALIDATION_FAILED",
+    );
+  });
 });
