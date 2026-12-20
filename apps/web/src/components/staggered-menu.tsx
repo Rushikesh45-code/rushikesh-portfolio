@@ -16,11 +16,17 @@ export interface StaggeredMenuSocialItem {
   link: string;
 }
 
+export interface StaggeredMenuFooterAction {
+  label: string;
+  onClick: (toggleButton: HTMLButtonElement | null) => void;
+}
+
 export interface StaggeredMenuProps {
   position?: 'left' | 'right';
   colors?: string[];
   items?: StaggeredMenuItem[];
   socialItems?: StaggeredMenuSocialItem[];
+  footerAction?: StaggeredMenuFooterAction;
   displaySocials?: boolean;
   displayItemNumbering?: boolean;
   className?: string;
@@ -48,6 +54,7 @@ export const StaggeredMenu = ({
   colors = ['#8A1F19', '#E8352B'],
   items = [],
   socialItems = [],
+  footerAction,
   displaySocials = true,
   displayItemNumbering = true,
   className,
@@ -518,6 +525,16 @@ export const StaggeredMenu = ({
     }
   };
 
+  const handleFooterActionClick = () => {
+    if (!footerAction) return;
+    const toggleBtn = toggleBtnRef.current;
+    closeMenu();
+    clearTimeout(navTimerRef.current);
+    navTimerRef.current = setTimeout(() => {
+      footerAction.onClick(toggleBtn);
+    }, 250);
+  };
+
   if (!mounted) {
     return null;
   }
@@ -622,6 +639,18 @@ export const StaggeredMenu = ({
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+          {footerAction && (
+            <div className="sm-footer-action">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className="sm-footer-action-btn"
+                onClick={handleFooterActionClick}
+              >
+                {footerAction.label}
+              </button>
             </div>
           )}
         </div>

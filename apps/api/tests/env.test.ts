@@ -17,6 +17,9 @@ describe("env validation", () => {
     expect(parsed.SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
     expect(parsed.SESSION_IDLE_MINUTES).toBe(120);
     expect(parsed.SESSION_ABSOLUTE_HOURS).toBe(24);
+    expect(parsed.GITHUB_TOKEN).toBeUndefined();
+    expect(parsed.GITHUB_USERNAME).toBe("Rushikesh45-code");
+    expect(parsed.GITHUB_SYNC_TTL_MINUTES).toBe(360);
   });
 
   it("fails in production when MONGODB_URI is missing", () => {
@@ -103,5 +106,33 @@ describe("env validation", () => {
 
     expect(caughtMessage).toContain("REVALIDATE_SECRET");
     expect(caughtMessage).not.toContain(shortRevalidate);
+  });
+
+  it("validates GITHUB_TOKEN min length and GITHUB_USERNAME format without leaking values", () => {
+    const shortToken = "ghp_short_token";
+    let tokenMsg = "";
+    try {
+      parseEnv({
+        NODE_ENV: "development",
+        GITHUB_TOKEN: shortToken,
+      });
+    } catch (error) {
+      tokenMsg = error instanceof Error ? error.message : String(error);
+    }
+    expect(tokenMsg).toContain("GITHUB_TOKEN");
+    expect(tokenMsg).not.toContain(shortToken);
+
+    const badUsername = "bad user/name";
+    let userMsg = "";
+    try {
+      parseEnv({
+        NODE_ENV: "development",
+        GITHUB_USERNAME: badUsername,
+      });
+    } catch (error) {
+      userMsg = error instanceof Error ? error.message : String(error);
+    }
+    expect(userMsg).toContain("GITHUB_USERNAME");
+    expect(userMsg).not.toContain(badUsername);
   });
 });

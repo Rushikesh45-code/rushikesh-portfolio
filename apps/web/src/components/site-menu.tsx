@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useAdmin } from "@/components/admin/admin-provider";
 import {
   StaggeredMenu,
   type StaggeredMenuItem,
@@ -27,6 +28,7 @@ interface SiteMenuProps {
 }
 
 export function SiteMenu({ socialItems }: SiteMenuProps) {
+  const { open: openAdmin } = useAdmin();
   const [visibleItems, setVisibleItems] = useState<StaggeredMenuItem[]>(MENU_ITEMS);
 
   useEffect(() => {
@@ -51,6 +53,10 @@ export function SiteMenu({ socialItems }: SiteMenuProps) {
       colors={["#8A1F19", "#E8352B"]}
       items={visibleItems}
       socialItems={socialItems}
+      footerAction={{
+        label: "Admin",
+        onClick: (toggleButton) => openAdmin(toggleButton),
+      }}
       displaySocials
       displayItemNumbering
       accentColor="#E8352B"

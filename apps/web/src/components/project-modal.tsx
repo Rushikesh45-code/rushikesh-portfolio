@@ -3,6 +3,7 @@
 import {
   isSafeExternalOrLocalHref,
   isTodoPlaceholder,
+  type GithubPinnedRepo,
   type Project,
   type ProjectLinkKind,
 } from "@portfolio/shared";
@@ -17,9 +18,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { VideoEmbed } from "@/components/video-embed";
+import { findPinnedByHref } from "@/lib/repo-match";
 
 interface ProjectModalProps {
   project: Project | null;
+  pinnedRepos?: readonly GithubPinnedRepo[];
   onClose: () => void;
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }
@@ -61,6 +64,7 @@ function filterDisplayItems(items: string[] | undefined): string[] {
 
 export function ProjectModal({
   project,
+  pinnedRepos = [],
   onClose,
   returnFocusRef,
 }: ProjectModalProps) {
@@ -503,23 +507,47 @@ export function ProjectModal({
                       Links
                     </h3>
                     <div className="flex flex-wrap gap-3">
-                      {displayLinks.map((link, idx) => (
-                        <a
-                          key={`modal-link-${link.kind}-${idx}`}
-                          href={link.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 rounded-sm border border-border bg-bg px-3.5 py-2 font-mono text-xs text-text transition-colors hover:border-gold/60 hover:text-gold"
-                        >
-                          <span className="text-[10px] uppercase tracking-wider text-muted">
-                            {LINK_KIND_LABELS[link.kind]}
-                          </span>
-                          <span aria-hidden="true" className="text-border">
-                            |
-                          </span>
-                          <span>{link.label}</span>
-                        </a>
-                      ))}
+                      {displayLinks.map((link, idx) => {
+                        const matchedRepo = findPinnedByHref(
+                          link.href,
+                          pinnedRepos,
+                        );
+                        const chipParts: string[] = [];
+                        if (matchedRepo?.primaryLanguage?.name) {
+                          chipParts.push(matchedRepo.primaryLanguage.name);
+                        }
+                        if (matchedRepo && matchedRepo.stargazerCount > 0) {
+                          chipParts.push(`★ ${matchedRepo.stargazerCount}`);
+                        }
+                        const repoChipText = chipParts.join(" · ");
+
+                        return (
+                          <div
+                            key={`modal-link-${link.kind}-${idx}`}
+                            className="inline-flex flex-wrap items-center gap-2"
+                          >
+                            <a
+                              href={link.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 rounded-sm border border-border bg-bg px-3.5 py-2 font-mono text-xs text-text transition-colors hover:border-gold/60 hover:text-gold"
+                            >
+                              <span className="text-[10px] uppercase tracking-wider text-muted">
+                                {LINK_KIND_LABELS[link.kind]}
+                              </span>
+                              <span aria-hidden="true" className="text-border">
+                                |
+                              </span>
+                              <span>{link.label}</span>
+                            </a>
+                            {repoChipText && (
+                              <span className="rounded-sm border border-border bg-bg px-2.5 py-1.5 font-mono text-[11px] text-muted">
+                                {repoChipText}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </section>
                 )}

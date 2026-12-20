@@ -7,6 +7,14 @@ import { pinoHttp } from "pino-http";
 import { env, type Env } from "./config/env.js";
 import { MongoContentStore, type ContentStore } from "./lib/content-store.js";
 import { getDbState, pingDb, type DbDependency } from "./lib/db.js";
+import {
+  HttpGithubClient,
+  type GithubClient,
+} from "./lib/github-client.js";
+import {
+  MongoGithubStore,
+  type GithubStore,
+} from "./lib/github-store.js";
 import { logger as defaultLogger } from "./lib/logger.js";
 import { MongoSessionStore, type SessionStore } from "./lib/session-store.js";
 import {
@@ -20,6 +28,7 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { getRequestId, requestIdMiddleware } from "./middleware/request-id.js";
 import { createAuthRouter, FailedLoginTracker } from "./routes/auth.js";
 import { createContentRouter } from "./routes/content.js";
+import { createGithubRouter } from "./routes/github.js";
 import { createHealthRouter } from "./routes/health.js";
 
 export interface CreateAppDeps {
@@ -28,6 +37,8 @@ export interface CreateAppDeps {
   db?: DbDependency;
   sessionStore?: SessionStore;
   contentStore?: ContentStore;
+  githubStore?: GithubStore;
+  githubClient?: GithubClient;
   siteNotifier?: SiteNotifier;
   now?: () => number;
   rateLimit?: {
@@ -39,6 +50,10 @@ export interface CreateAppDeps {
     limit?: number;
   };
   writeRateLimit?: {
+    windowMs?: number;
+    limit?: number;
+  };
+  githubSyncRateLimit?: {
     windowMs?: number;
     limit?: number;
   };
@@ -85,6 +100,13 @@ export function createApp(deps: CreateAppDeps = {}): Express {
     deps.sessionStore ?? new MongoSessionStore();
   const activeContentStore: ContentStore =
     deps.contentStore ?? new MongoContentStore();
+  const activeGithubStore: GithubStore =
+    deps.githubStore ?? new MongoGithubStore();
+  const activeGithubClient: GithubClient | undefined =
+    deps.githubClient ??
+    (activeEnv.GITHUB_TOKEN
+      ? new HttpGithubClient({ token: activeEnv.GITHUB_TOKEN })
+      : undefined);
   const activeNow = deps.now ?? (() => Date.now());
   const failedLoginTracker =
     deps.failedLoginTracker ?? new FailedLoginTracker();
@@ -196,6 +218,17 @@ export function createApp(deps: CreateAppDeps = {}): Express {
       siteNotifier: activeSiteNotifier,
       now: activeNow,
       writeRateLimit: deps.writeRateLimit,
+    }),
+  );
+  app.use(
+    createGithubRouter({
+      env: activeEnv,
+      logger: activeLogger,
+      githubStore: activeGithubStore,
+      githubClient: activeGithubClient,
+      siteNotifier: activeSiteNotifier,
+      now: activeNow,
+      syncRateLimit: deps.githubSyncRateLimit,
     }),
   );
   app.use(

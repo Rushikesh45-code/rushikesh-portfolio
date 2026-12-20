@@ -29,8 +29,10 @@ interface AdminContextValue {
   signInError: ApiErrorKind | null;
   sessionExpiredNote: boolean;
   signOutFailedNote: boolean;
-  open: () => void;
+  open: (returnFocusTo?: HTMLElement | null) => void;
   close: () => void;
+  expireSession: () => void;
+  getReturnFocusTarget: () => HTMLElement | null;
   signIn: (password: string) => Promise<boolean>;
   reauthenticate: (password: string) => Promise<ApiResult<string>>;
   signOut: () => Promise<void>;
@@ -57,6 +59,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   const wasOwnerRef = useRef(false);
   const inFlightCheckRef = useRef(false);
+  const returnFocusTargetRef = useRef<HTMLElement | null>(null);
   const slowTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -138,16 +141,36 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     }
   }, [startSlowTimer, stopSlowTimer]);
 
-  const open = useCallback(() => {
-    setIsOpen(true);
-    if (statusRef.current === "idle" || statusRef.current === "error") {
-      void checkSession();
-    }
-  }, [checkSession]);
+  const open = useCallback(
+    (returnFocusTo?: HTMLElement | null) => {
+      if (returnFocusTo !== undefined) {
+        returnFocusTargetRef.current = returnFocusTo;
+      } else if (document.activeElement instanceof HTMLElement) {
+        returnFocusTargetRef.current = document.activeElement;
+      }
+      setIsOpen(true);
+      if (statusRef.current === "idle" || statusRef.current === "error") {
+        void checkSession();
+      }
+    },
+    [checkSession],
+  );
 
   const close = useCallback(() => {
     setIsOpen(false);
   }, []);
+
+  const expireSession = useCallback(() => {
+    wasOwnerRef.current = false;
+    setCsrfToken(null);
+    setSessionExpiredNote(true);
+    setStatus("visitor");
+  }, []);
+
+  const getReturnFocusTarget = useCallback(
+    () => returnFocusTargetRef.current,
+    [],
+  );
 
   const retry = useCallback(async () => {
     await checkSession();
@@ -233,6 +256,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       signOutFailedNote,
       open,
       close,
+      expireSession,
+      getReturnFocusTarget,
       signIn,
       reauthenticate,
       signOut,
@@ -250,6 +275,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       signOutFailedNote,
       open,
       close,
+      expireSession,
+      getReturnFocusTarget,
       signIn,
       reauthenticate,
       signOut,

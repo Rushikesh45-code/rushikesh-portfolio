@@ -67,3 +67,15 @@ When the owner saves or restores content in the Admin panel, the API notifies `P
 3. Redeploy both Render and Vercel.
 4. **Verify:** Save an edit in the Admin panel and reload the public page after a few seconds to see the change live.
 
+## GitHub sync
+
+Shows up to 6 pinned repositories and your contribution heatmap in the **On GitHub** block (rendered server-side; hidden when unconfigured or unavailable):
+
+- **Create a read-only token:**
+  - **Option A (recommended):** Classic personal access token with only the `read:user` scope (no `repo` scopes).
+  - **Option B:** Fine-grained personal access token with **Public repositories (read-only)** and no extra permissions (may omit the contribution calendar; if so, switch to Option A).
+  - Private contributions are included only if **Include private contributions on my profile** is enabled on GitHub, and only as aggregate counts.
+- **Where to set it:** Add `GITHUB_TOKEN` only in the **Render** dashboard environment for the API (never commit it or add it to Vercel/web).
+- **How to sync:** Use **Sync now** inside the Admin panel (accessible from the footer or menu), or let cached snapshots refresh automatically in the background when older than `GITHUB_SYNC_TTL_MINUTES` (default `360`).
+- **If the heatmap is empty:** Verify `GITHUB_TOKEN` and `GITHUB_USERNAME` in Render, use Option A (`read:user`) if using a fine-grained token, and check GitHub's **Include private contributions on my profile** setting.
+

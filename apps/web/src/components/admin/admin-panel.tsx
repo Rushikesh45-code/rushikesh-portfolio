@@ -9,7 +9,6 @@ import {
   useState,
   useSyncExternalStore,
   type FormEvent,
-  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import type { ApiErrorKind } from "@/lib/api-client";
@@ -19,10 +18,7 @@ import { EducationEditor } from "./editor/education-editor";
 import { ProjectsEditor } from "./editor/projects-editor";
 import { SiteEditor } from "./editor/site-editor";
 import { TechnologiesEditor } from "./editor/technologies-editor";
-
-interface AdminPanelProps {
-  returnFocusRef: RefObject<HTMLButtonElement | null>;
-}
+import { GithubSyncSection } from "./github-sync-section";
 
 type AdminView =
   | "menu"
@@ -101,7 +97,7 @@ function LockIcon() {
   );
 }
 
-export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
+export function AdminPanel() {
   const {
     status,
     isOpen,
@@ -111,6 +107,7 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
     sessionExpiredNote,
     signOutFailedNote,
     close,
+    getReturnFocusTarget,
     signIn,
     signOut,
     retry,
@@ -212,11 +209,11 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
       setActiveView("menu");
       setEditorDirty(false);
       setPendingLeave(null);
-      returnFocusRef.current?.focus();
+      getReturnFocusTarget()?.focus();
     }
 
     return undefined;
-  }, [isOpen, returnFocusRef]);
+  }, [getReturnFocusTarget, isOpen]);
 
   // Handle Escape and trap Tab / Shift+Tab inside the dialog.
   useEffect(() => {
@@ -474,7 +471,7 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
                             role="status"
                             className="rounded-sm border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-gold"
                           >
-                            Your session expired. Please sign in again.
+                            Your session expired. Sign in again.
                           </p>
                         )}
                         {signOutFailedNote && (
@@ -503,6 +500,16 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
                             </button>
                           </li>
                         ))}
+                        <li>
+                          <button
+                            type="button"
+                            disabled
+                            className="flex w-full cursor-not-allowed items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-muted/85 opacity-75"
+                          >
+                            <span>GitHub sync</span>
+                            <LockIcon />
+                          </button>
+                        </li>
                       </ul>
 
                       <form
@@ -602,6 +609,8 @@ export function AdminPanel({ returnFocusRef }: AdminPanelProps) {
                           </li>
                         ))}
                       </ul>
+
+                      <GithubSyncSection />
 
                       <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
                         <button

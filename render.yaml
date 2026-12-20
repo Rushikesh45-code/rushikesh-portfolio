@@ -24,3 +24,9 @@ services:
         sync: false
       - key: REVALIDATE_SECRET
         sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_USERNAME
+        value: Rushikesh45-code
+      - key: GITHUB_SYNC_TTL_MINUTES
+        value: "360"

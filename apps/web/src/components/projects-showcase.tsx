@@ -1,6 +1,10 @@
 "use client";
 
-import { isTodoPlaceholder, type Project } from "@portfolio/shared";
+import {
+  isTodoPlaceholder,
+  type GithubPinnedRepo,
+  type Project,
+} from "@portfolio/shared";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BorderGlow from "@/components/border-glow";
@@ -15,6 +19,7 @@ const BORDER_GLOW_COLORS = ["#E8352B", "#D9A441", "#ECE8E1"];
 
 interface ProjectsShowcaseProps {
   projects: Project[];
+  pinnedRepos?: readonly GithubPinnedRepo[];
 }
 
 interface ProjectCardProps {
@@ -136,7 +141,10 @@ function ProjectCard({ project, featured = false, onSelect }: ProjectCardProps) 
   );
 }
 
-export function ProjectsShowcase({ projects }: ProjectsShowcaseProps) {
+export function ProjectsShowcase({
+  projects,
+  pinnedRepos = [],
+}: ProjectsShowcaseProps) {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     null,
   );
@@ -237,6 +245,7 @@ export function ProjectsShowcase({ projects }: ProjectsShowcaseProps) {
 
       <ProjectModal
         project={selectedProject}
+        pinnedRepos={pinnedRepos}
         onClose={handleClose}
         returnFocusRef={triggerButtonRef}
       />

@@ -6,6 +6,8 @@ import {
   ContentRevisionListSchema,
   ContentWriteRequestSchema,
   ContentWriteResponseSchema,
+  GithubStatusSchema,
+  GithubSyncResponseSchema,
   LoginRequestSchema,
   type ApiErrorDetail,
   type AuthMeResponse,
@@ -13,6 +15,8 @@ import {
   type ContentKey,
   type ContentRevisionList,
   type ContentWriteResponse,
+  type GithubStatus,
+  type GithubSyncResponse,
 } from "@portfolio/shared";
 import type { ZodType } from "zod";
 
@@ -22,6 +26,7 @@ export type ApiErrorKind =
   | "unauthorized"
   | "rate_limited"
   | "not_configured"
+  | "github_sync_failed"
   | "bad_request"
   | "validation_failed"
   | "conflict"
@@ -48,7 +53,10 @@ function mapApiErrorKind(status: number, code: string): ApiErrorKind {
     case "RATE_LIMIT_EXCEEDED":
       return "rate_limited";
     case "AUTH_NOT_CONFIGURED":
+    case "GITHUB_NOT_CONFIGURED":
       return "not_configured";
+    case "GITHUB_SYNC_FAILED":
+      return "github_sync_failed";
     case "VALIDATION_FAILED":
       return "validation_failed";
     case "VERSION_CONFLICT":
@@ -243,5 +251,22 @@ export async function restoreRevision(
       body: validated.data,
     },
     ContentWriteResponseSchema,
+  );
+}
+
+export async function getGithubStatus(): Promise<ApiResult<GithubStatus>> {
+  return requestJson("/api/github/status", { method: "GET" }, GithubStatusSchema);
+}
+
+export async function syncGithub(
+  csrfToken: string,
+): Promise<ApiResult<GithubSyncResponse>> {
+  return requestJson(
+    "/api/github/sync",
+    {
+      method: "POST",
+      headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
+    },
+    GithubSyncResponseSchema,
   );
 }

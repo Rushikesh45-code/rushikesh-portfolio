@@ -3,6 +3,7 @@ import { env } from "./config/env.js";
 import { connectDb, disconnectDb } from "./lib/db.js";
 import { logger } from "./lib/logger.js";
 import { ensureContentIndexes } from "./models/content.js";
+import { ensureGithubIndexes } from "./models/github.js";
 import { ensureSessionIndexes } from "./models/session.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -21,6 +22,7 @@ void connectDb(env.MONGODB_URI, {
   onConnected: async () => {
     await ensureSessionIndexes(logger);
     await ensureContentIndexes(logger);
+    await ensureGithubIndexes(logger);
   },
 });
 

@@ -101,6 +101,25 @@ const RawEnvSchema = z
       emptyToUndefined,
       z.string().min(32).optional(),
     ),
+    GITHUB_TOKEN: z.preprocess(
+      emptyToUndefined,
+      z.string().trim().min(20).optional(),
+    ),
+    GITHUB_USERNAME: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{1,39}$/, {
+          error:
+            "Must be a valid GitHub username (1-39 letters, numbers, or hyphens)",
+        })
+        .default("Rushikesh45-code"),
+    ),
+    GITHUB_SYNC_TTL_MINUTES: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).default(360),
+    ),
     SESSION_IDLE_MINUTES: z.preprocess(
       emptyToUndefined,
       z.coerce.number().int().min(1).default(120),
@@ -148,6 +167,9 @@ export interface Env {
   SESSION_SECRET: string;
   SITE_ORIGIN?: string;
   REVALIDATE_SECRET?: string;
+  GITHUB_TOKEN?: string;
+  GITHUB_USERNAME: string;
+  GITHUB_SYNC_TTL_MINUTES: number;
   SESSION_IDLE_MINUTES: number;
   SESSION_ABSOLUTE_HOURS: number;
 }
@@ -187,6 +209,9 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): Env {
     SESSION_SECRET: resolvedSessionSecret,
     SITE_ORIGIN: result.data.SITE_ORIGIN,
     REVALIDATE_SECRET: result.data.REVALIDATE_SECRET,
+    GITHUB_TOKEN: result.data.GITHUB_TOKEN,
+    GITHUB_USERNAME: result.data.GITHUB_USERNAME,
+    GITHUB_SYNC_TTL_MINUTES: result.data.GITHUB_SYNC_TTL_MINUTES,
     SESSION_IDLE_MINUTES: result.data.SESSION_IDLE_MINUTES,
     SESSION_ABSOLUTE_HOURS: result.data.SESSION_ABSOLUTE_HOURS,
   };

@@ -372,6 +372,70 @@ export const AuthMeResponseSchema = z.discriminatedUnion("isOwner", [
   }),
 ]);
 
+export const GithubPrimaryLanguageSchema = z.object({
+  name: z.string().min(1),
+  color: z.string().min(1).optional(),
+});
+
+export const GithubPinnedRepoSchema = z.object({
+  name: z.string().min(1),
+  nameWithOwner: z.string().min(1),
+  url: SafeContentUrlSchema,
+  description: z.string().min(1).optional(),
+  primaryLanguage: GithubPrimaryLanguageSchema.optional(),
+  stargazerCount: z.number().int().min(0),
+});
+
+export const GithubContributionDaySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  count: z.number().int().min(0),
+  level: z.number().int().min(0).max(4),
+});
+
+export const GithubContributionWeekSchema = z.object({
+  days: z.array(GithubContributionDaySchema),
+});
+
+export const GithubContributionCalendarSchema = z.object({
+  totalContributions: z.number().int().min(0),
+  weeks: z.array(GithubContributionWeekSchema),
+});
+
+export const GithubSnapshotSchema = z.object({
+  username: z.string().min(1),
+  pinned: z.array(GithubPinnedRepoSchema).max(6),
+  calendar: GithubContributionCalendarSchema,
+  syncedAt: z.string().min(1),
+});
+
+export const GithubPublicResponseSchema = z.object({
+  pinned: z.array(GithubPinnedRepoSchema).max(6),
+  calendar: GithubContributionCalendarSchema,
+  syncedAt: z.string().min(1),
+  stale: z.boolean(),
+});
+
+export const GithubErrorKindSchema = z.enum([
+  "unauthorized",
+  "rate_limited",
+  "network",
+  "bad_response",
+  "not_found",
+]);
+
+export const GithubStatusSchema = z.object({
+  configured: z.boolean(),
+  username: z.string().min(1),
+  syncedAt: z.string().min(1).optional(),
+  lastErrorKind: GithubErrorKindSchema.optional(),
+});
+
+export const GithubSyncResponseSchema = z.object({
+  syncedAt: z.string().min(1),
+  pinnedCount: z.number().int().min(0),
+  totalContributions: z.number().int().min(0),
+});
+
 export type SocialLink = z.infer<typeof SocialLinkSchema>;
 export type AboutSection = z.infer<typeof AboutSectionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
@@ -417,3 +481,15 @@ export type ContentRevisionList = z.infer<typeof ContentRevisionListSchema>;
 export type ContentRestoreRequest = z.infer<typeof ContentRestoreRequestSchema>;
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
+export type GithubPrimaryLanguage = z.infer<typeof GithubPrimaryLanguageSchema>;
+export type GithubPinnedRepo = z.infer<typeof GithubPinnedRepoSchema>;
+export type GithubContributionDay = z.infer<typeof GithubContributionDaySchema>;
+export type GithubContributionWeek = z.infer<typeof GithubContributionWeekSchema>;
+export type GithubContributionCalendar = z.infer<
+  typeof GithubContributionCalendarSchema
+>;
+export type GithubSnapshot = z.infer<typeof GithubSnapshotSchema>;
+export type GithubPublicResponse = z.infer<typeof GithubPublicResponseSchema>;
+export type GithubErrorKind = z.infer<typeof GithubErrorKindSchema>;
+export type GithubStatus = z.infer<typeof GithubStatusSchema>;
+export type GithubSyncResponse = z.infer<typeof GithubSyncResponseSchema>;

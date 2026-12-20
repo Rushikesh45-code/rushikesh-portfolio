@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAdmin } from "./admin-provider";
 
 const LazyAdminPanel = dynamic(
@@ -9,10 +9,25 @@ const LazyAdminPanel = dynamic(
   { ssr: false },
 );
 
-export function AdminEntry() {
+export function AdminFooterButton() {
   const { isOpen, open } = useAdmin();
+
+  return (
+    <button
+      type="button"
+      onClick={(event) => open(event.currentTarget)}
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
+      className="cursor-pointer rounded-sm border border-border/80 bg-surface/60 px-2.5 py-1 font-mono text-[11px] uppercase tracking-widest text-muted transition-colors hover:border-gold/60 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+    >
+      Admin
+    </button>
+  );
+}
+
+export function AdminEntry() {
+  const { isOpen } = useAdmin();
   const [hasOpened, setHasOpened] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -20,20 +35,5 @@ export function AdminEntry() {
     }
   }, [isOpen]);
 
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={open}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        className="fixed bottom-4 left-4 z-30 cursor-pointer rounded-full border border-gold/40 border-l-2 border-l-accent bg-surface/90 px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-text backdrop-blur-sm transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:bottom-6 sm:left-6"
-      >
-        Admin
-      </button>
-
-      {hasOpened && <LazyAdminPanel returnFocusRef={triggerRef} />}
-    </>
-  );
+  return hasOpened ? <LazyAdminPanel /> : null;
 }

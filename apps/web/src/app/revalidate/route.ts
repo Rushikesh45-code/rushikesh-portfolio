@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
   }
 
   revalidateTag("portfolio-content");
+  revalidateTag("github-data");
   revalidatePath("/");
 
   return NextResponse.json(

@@ -6,10 +6,14 @@ import {
   type TechnologyCategory,
 } from "@portfolio/shared";
 import { CertificatesShowcase } from "@/components/certifications-showcase";
-import { AdminEntry } from "@/components/admin/admin-entry";
+import {
+  AdminEntry,
+  AdminFooterButton,
+} from "@/components/admin/admin-entry";
 import { AdminProvider } from "@/components/admin/admin-provider";
 import { ContactEmail } from "@/components/contact-email";
 import { EducationClimb } from "@/components/education-climb";
+import { GithubActivity } from "@/components/github-activity";
 import { HeroAscii } from "@/components/hero-ascii";
 import { HighlightedText } from "@/components/highlighted-text";
 import { ProjectTechFolder } from "@/components/project-tech-folder";
@@ -19,6 +23,7 @@ import { ScrollIndicator } from "@/components/scroll-indicator";
 import { SiteMenu } from "@/components/site-menu";
 import TechText from "@/components/tech-text";
 import { getPortfolioContent } from "@/lib/content";
+import { getGithubSnapshot } from "@/lib/github";
 
 // Public pages use ISR and degrade gracefully to the last good validated snapshot.
 export const revalidate = 60;
@@ -108,8 +113,12 @@ function encodeReversedBase64(value: string): string {
 }
 
 export default async function HomePage() {
+  const [content, githubSnapshot] = await Promise.all([
+    getPortfolioContent(),
+    getGithubSnapshot(),
+  ]);
   const { site, projects, technologies, education, climb, certificates } =
-    await getPortfolioContent();
+    content;
 
   const hasAboutTodo = site.about.paragraphs.some(isTodoPlaceholder);
 
@@ -139,7 +148,8 @@ export default async function HomePage() {
     .map((social) => ({ label: social.label, link: social.href }));
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-bg text-text">
+    <AdminProvider>
+      <div className="min-h-screen overflow-x-clip bg-bg text-text">
       <main id="main-content">
         <section
           id="top"
@@ -234,7 +244,12 @@ export default async function HomePage() {
         </section>
 
         <div className="mx-auto max-w-5xl space-y-20 px-6 py-16">
-          <ProjectsShowcase projects={projects} />
+          <ProjectsShowcase
+            projects={projects}
+            pinnedRepos={githubSnapshot?.pinned ?? []}
+          />
+
+          <GithubActivity snapshot={githubSnapshot} />
 
           {(coreRows.length > 0 || projectTechs.length > 0) && (
             <section
@@ -429,16 +444,18 @@ export default async function HomePage() {
 
       <SiteMenu socialItems={menuSocials} />
 
-      <AdminProvider>
-        <AdminEntry />
-      </AdminProvider>
+      <AdminEntry />
 
-      <footer className="border-t border-border pt-6 pb-16 sm:py-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 font-mono text-xs text-muted">
+      <footer className="border-t border-border py-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 font-mono text-xs text-muted">
           <span>{site.name}</span>
-          <span>{site.role}</span>
+          <div className="flex items-center gap-4">
+            <span>{site.role}</span>
+            <AdminFooterButton />
+          </div>
         </div>
       </footer>
-    </div>
+      </div>
+    </AdminProvider>
   );
 }

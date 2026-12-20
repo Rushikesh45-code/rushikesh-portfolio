@@ -34,6 +34,9 @@ Copy `apps/api/.env.example` to `apps/api/.env` for local overrides (never commi
 | `SESSION_SECRET` | Prod if auth enabled | Dev fallback in non-prod | HMAC signing secret for session tokens (minimum 32 characters) |
 | `SITE_ORIGIN` | Prod if auth enabled | — | Public site origin (e.g. `https://rushikesh-portfolio-virid.vercel.app`) for Origin validation and instant refresh |
 | `REVALIDATE_SECRET` | No | — | Shared secret (minimum 32 characters) for instant site refresh; must match the web app's `REVALIDATE_SECRET` |
+| `GITHUB_TOKEN` | No | — | Read-only GitHub token (minimum 20 characters); when omitted, GitHub sync is disabled |
+| `GITHUB_USERNAME` | No | `Rushikesh45-code` | GitHub username queried by GitHub sync (`^[A-Za-z0-9-]{1,39}$`) |
+| `GITHUB_SYNC_TTL_MINUTES` | No | `360` | Cache TTL in minutes before background refresh triggers on `GET /api/github` |
 | `SESSION_IDLE_MINUTES` | No | `120` | Sliding idle session timeout in minutes |
 | `SESSION_ABSOLUTE_HOURS` | No | `24` | Absolute session lifetime in hours |
 
@@ -85,6 +88,18 @@ When `SITE_ORIGIN` and `REVALIDATE_SECRET` are set on the API, saving or restori
 2. Set that exact `REVALIDATE_SECRET` value in both the **Render** dashboard (on `portfolio-api`, alongside `SITE_ORIGIN`) and the **Vercel** project environment variables (`Production`). Never commit the secret.
 3. Redeploy both services so both read the new environment variable.
 4. **Verify:** Sign in to the Admin panel, save a small change, and reload the public page after a few seconds — the update should appear immediately.
+
+## GitHub Sync
+
+Displays up to 6 pinned repositories and the contribution calendar on the portfolio via server-side sync:
+
+- **Create a read-only token:**
+  - **Option A (recommended):** Classic personal access token with only the `read:user` scope (no `repo` scopes).
+  - **Option B:** Fine-grained personal access token with **Public repositories (read-only)** and no extra permissions. (Some fine-grained tokens omit contribution calendar data; if the heatmap stays empty, use Option A.)
+  - Private contributions are counted only if **Include private contributions on my profile** is enabled in your GitHub profile settings, and only as aggregate numbers (private repositories are always skipped).
+- **Where to store it:** Set `GITHUB_TOKEN` only in the **Render** dashboard environment (never in the repository, web app, or Vercel). Optionally configure `GITHUB_USERNAME` (default `Rushikesh45-code`) and `GITHUB_SYNC_TTL_MINUTES` (default `360`).
+- **How it syncs:** Click **Sync now** in the Admin panel (owner only, rate-limited to 5 per 15 minutes), or let `GET /api/github` automatically perform an initial sync and background refresh (single-flight, 5-minute floor) when data exceeds `GITHUB_SYNC_TTL_MINUTES`.
+- **If the heatmap is empty:** Confirm `GITHUB_TOKEN` is saved on Render and valid, switch from Option B to a classic `read:user` token (Option A) if calendar weeks are missing, verify `GITHUB_USERNAME`, and check **Include private contributions on my profile** on GitHub if needed.
 
 ## Running Locally
 
