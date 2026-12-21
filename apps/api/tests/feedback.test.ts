@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Writable } from "node:stream";
 import {
   ApiErrorSchema,
+  FEEDBACK_RETENTION_DAYS,
   FeedbackItemSchema,
   FeedbackListResponseSchema,
   FeedbackSubmitResponseSchema,
@@ -17,6 +18,11 @@ import {
 } from "../src/lib/feedback-store.js";
 import { hashPassword } from "../src/lib/password.js";
 import { InMemorySessionStore } from "../src/lib/session-store.js";
+import {
+  FEEDBACK_RETENTION_SECONDS,
+  FeedbackModel,
+  ensureFeedbackIndexes,
+} from "../src/models/feedback.js";
 
 const silentLogger = pino({ enabled: false });
 
@@ -524,5 +530,81 @@ describe("feedback API and Resend notifier", () => {
       }),
     ).toBe("capped");
     expect(cappedFetchCalled).toBe(false);
+  });
+
+  it("defines 180-day TTL index on FeedbackModel and reconciles mismatched TTL safely without throwing", async () => {
+    expect(FEEDBACK_RETENTION_DAYS).toBe(180);
+    expect(FEEDBACK_RETENTION_SECONDS).toBe(180 * 86_400);
+
+    const indexes = FeedbackModel.schema.indexes();
+    const ttlEntry = indexes.find(
+      ([fields]) =>
+        Object.keys(fields).length === 1 &&
+        (fields as Record<string, unknown>).createdAt === 1,
+    );
+    expect(ttlEntry).toBeDefined();
+    expect(ttlEntry?.[1]).toMatchObject({
+      expireAfterSeconds: FEEDBACK_RETENTION_DAYS * 86_400,
+    });
+
+    const command = vi.fn(async () => ({ ok: 1 }));
+    const dropIndex = vi.fn(async () => ({}));
+    const createIndexes = vi.fn(async () => []);
+    await ensureFeedbackIndexes(silentLogger, {
+      db: { db: { command } },
+      collection: {
+        collectionName: "feedbacks",
+        indexes: async () => [
+          {
+            name: "createdAt_1",
+            key: { createdAt: 1 },
+            expireAfterSeconds: 60,
+          },
+        ],
+        dropIndex,
+      },
+      createIndexes,
+    });
+    expect(command).toHaveBeenCalledWith({
+      collMod: "feedbacks",
+      index: {
+        keyPattern: { createdAt: 1 },
+        expireAfterSeconds: 180 * 86_400,
+      },
+    });
+    expect(dropIndex).not.toHaveBeenCalled();
+    expect(createIndexes).toHaveBeenCalledTimes(1);
+
+    const failingDrop = vi.fn(async () => {});
+    const failingCreate = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const warnSpy = vi.spyOn(silentLogger, "error");
+    await expect(
+      ensureFeedbackIndexes(silentLogger, {
+        db: {
+          db: {
+            command: async () => {
+              throw new Error("collMod unsupported");
+            },
+          },
+        },
+        collection: {
+          collectionName: "feedbacks",
+          indexes: async () => [
+            {
+              name: "createdAt_1",
+              key: { createdAt: 1 },
+              expireAfterSeconds: 60,
+            },
+          ],
+          dropIndex: failingDrop,
+        },
+        createIndexes: failingCreate,
+      }),
+    ).resolves.toBeUndefined();
+    expect(failingDrop).toHaveBeenCalledWith("createdAt_1");
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
   });
 });

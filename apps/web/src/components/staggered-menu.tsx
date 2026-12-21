@@ -561,7 +561,7 @@ export const StaggeredMenu = ({
         <a
           href="#top"
           className="sm-logo"
-          aria-label="Rushikesh Shedage, back to top"
+          aria-label="RS — Rushikesh Shedage, back to top"
           onClick={handleLogoLinkClick}
         >
           <span>RS</span>

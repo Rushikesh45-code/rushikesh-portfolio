@@ -1,4 +1,5 @@
 import {
+  FEEDBACK_RETENTION_DAYS,
   FeedbackSubmitSchema,
   type ApiErrorDetail,
   type FeedbackNotifyStatus,
@@ -8,6 +9,7 @@ import type { ApiErrorKind } from "@/lib/api-client";
 
 export const FEEDBACK_MESSAGE_MAX = 1000;
 export const FEEDBACK_MIN_ELAPSED_MS = 2500;
+export const FEEDBACK_PRIVACY_NOTE = `Your email, if you add one, is used only to reply to you and is visible only to me. Messages are deleted automatically after ${FEEDBACK_RETENTION_DAYS} days, or sooner if you ask.`;
 
 export interface FeedbackFieldErrors {
   message?: string;

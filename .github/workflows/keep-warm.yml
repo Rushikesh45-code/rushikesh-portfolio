@@ -1,0 +1,38 @@
+# Keeps the free-tier Render API service warm so visitors do not hit ~1 minute cold starts
+# after Render sleeps the instance (~15 minutes of idle time).
+# Render's free tier includes ~750 instance hours per month; keeping one service warm 24/7
+# uses at most ~744 hours (31 * 24).
+# GitHub automatically disables scheduled workflows after 60 days with no repository activity
+# (any push resets the timer). Use the manual workflow_dispatch trigger to re-enable if paused.
+
+name: Keep API warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping API health endpoint
+        id: ping
+        continue-on-error: true
+        env:
+          VAR_API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+        run: |
+          API_HEALTH_URL="${VAR_API_HEALTH_URL:-https://portfolio-api-z556.onrender.com/api/health}"
+          set +e
+          HTTP_STATUS="$(curl --fail --silent --show-error --max-time 60 --retry 2 --retry-delay 10 -o /dev/null -w '%{http_code}' "$API_HEALTH_URL")"
+          EXIT_CODE=$?
+          set -e
+          echo "http_status=${HTTP_STATUS:-000}" >> "$GITHUB_OUTPUT"
+          exit "$EXIT_CODE"
+
+      - name: Warn if ping failed
+        if: steps.ping.outcome == 'failure'
+        run: echo "::warning::Keep-warm health ping failed with HTTP status ${{ steps.ping.outputs.http_status }}."

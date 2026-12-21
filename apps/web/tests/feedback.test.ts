@@ -1,6 +1,10 @@
-import { FeedbackSubmitSchema } from "@portfolio/shared";
+import {
+  FEEDBACK_RETENTION_DAYS,
+  FeedbackSubmitSchema,
+} from "@portfolio/shared";
 import { describe, expect, it } from "vitest";
 import {
+  FEEDBACK_PRIVACY_NOTE,
   computeElapsedMs,
   formatFeedbackCounter,
   getFeedbackErrorMessage,
@@ -146,5 +150,12 @@ describe("feedback form and inbox helpers", () => {
     expect(getFeedbackNotifyLabel("failed")).toBe("Email failed");
     expect(getFeedbackNotifyLabel("capped")).toBe("Email limit reached");
     expect(getFeedbackNotifyLabel("skipped")).toBe("Email skipped");
+  });
+
+  it("builds the privacy retention notice from FEEDBACK_RETENTION_DAYS", () => {
+    expect(FEEDBACK_RETENTION_DAYS).toBe(180);
+    expect(FEEDBACK_PRIVACY_NOTE).toBe(
+      "Your email, if you add one, is used only to reply to you and is visible only to me. Messages are deleted automatically after 180 days, or sooner if you ask.",
+    );
   });
 });

@@ -490,6 +490,8 @@ export const GithubSyncResponseSchema = z.object({
   totalContributions: z.number().int().min(0),
 });
 
+export const FEEDBACK_RETENTION_DAYS = 180;
+
 // eslint-disable-next-line no-control-regex
 const DISALLOWED_MESSAGE_CONTROL_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 // eslint-disable-next-line no-control-regex

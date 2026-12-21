@@ -75,7 +75,7 @@ export class MongoGithubStore implements GithubStore {
           syncedAt: snapshot.syncedAt,
         },
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     ).lean();
 
     return {

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { cache } from "react";
 import {
   CertificatesFileSchema,
   ContentResponseSchema,
@@ -17,6 +18,7 @@ import {
   type Technology,
 } from "@portfolio/shared";
 import type { ZodType } from "zod";
+import { fetchWithSingleRetry, type ServerFetchRetryOptions } from "./server-fetch";
 
 export type ContentSource =
   | "api"
@@ -91,14 +93,23 @@ async function readValidatedFile<T>(
   return result.data;
 }
 
-async function fetchPortfolioFromApi(
+export async function fetchPortfolioFromApi(
   apiOrigin: string,
+  retryOptions?: Partial<Pick<ServerFetchRetryOptions, "fetchImpl" | "sleep" | "retryDelayMs" | "timeoutMs">>,
 ): Promise<PortfolioContent> {
-  const response = await fetch(`${apiOrigin}/api/content`, {
-    next: { revalidate: 60, tags: ["portfolio-content"] },
-    signal: AbortSignal.timeout(10_000),
-    headers: { Accept: "application/json" },
-  });
+  const response = await fetchWithSingleRetry(
+    `${apiOrigin}/api/content`,
+    {
+      next: { revalidate: 60, tags: ["portfolio-content"] },
+      headers: { Accept: "application/json" },
+    },
+    {
+      timeoutMs: retryOptions?.timeoutMs ?? 10_000,
+      retryDelayMs: retryOptions?.retryDelayMs,
+      fetchImpl: retryOptions?.fetchImpl,
+      sleep: retryOptions?.sleep,
+    },
+  );
 
   if (!response.ok) {
     throw new Error(`API returned status ${response.status}`);
@@ -216,8 +227,12 @@ export async function getPortfolioSnapshot(): Promise<PortfolioSnapshot> {
   }
 }
 
+const getCachedPortfolioSnapshot = cache(
+  async (): Promise<PortfolioSnapshot> => getPortfolioSnapshot(),
+);
+
 export async function getPortfolioContent(): Promise<PortfolioContent> {
-  const snapshot = await getPortfolioSnapshot();
+  const snapshot = await getCachedPortfolioSnapshot();
   return snapshot.content;
 }
 

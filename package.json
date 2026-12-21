@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": ">=20.0.0",
+    "node": ">=20.19.0",
     "npm": ">=10.0.0"
   },
   "scripts": {
@@ -24,5 +24,10 @@
   "devDependencies": {
     "@types/node": "^20.19.43",
     "tsx": "^4.23.16"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.35"
+    }
   }
 }

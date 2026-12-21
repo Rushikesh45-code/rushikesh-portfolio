@@ -190,7 +190,7 @@ export class MongoFeedbackStore implements FeedbackStore {
     const updated = await FeedbackModel.findByIdAndUpdate(
       id,
       { $set: { readAt: read ? now : null } },
-      { new: true },
+      { returnDocument: "after" },
     ).lean();
 
     if (!updated) {

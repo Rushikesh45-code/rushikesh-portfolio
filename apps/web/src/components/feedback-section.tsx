@@ -5,6 +5,7 @@ import { Reveal } from "@/components/reveal";
 import { submitFeedback } from "@/lib/api-client";
 import {
   FEEDBACK_MESSAGE_MAX,
+  FEEDBACK_PRIVACY_NOTE,
   computeElapsedMs,
   formatFeedbackCounter,
   getFeedbackErrorMessage,
@@ -281,9 +282,7 @@ export function FeedbackSection() {
 
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-4">
                 <p className="max-w-xl text-xs leading-relaxed text-muted">
-                  Your email, if you add one, is used only to reply to you and
-                  is visible only to me. Ask me to delete your message at any
-                  time.
+                  {FEEDBACK_PRIVACY_NOTE}
                 </p>
 
                 <button

@@ -23,6 +23,7 @@ export {
   EducationClimbLevelSchema,
   EducationEntrySchema,
   EducationFileSchema,
+  FEEDBACK_RETENTION_DAYS,
   FeedbackItemSchema,
   FeedbackListResponseSchema,
   FeedbackNotifyStatusSchema,
