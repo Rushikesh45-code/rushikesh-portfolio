@@ -2,6 +2,10 @@
 'use client';
 
 import { useEffect, useRef, type CSSProperties, type HTMLAttributes } from 'react';
+import {
+  selectGradientAsciiFpsCap,
+  shouldSkipFrameForFpsCap,
+} from '@/lib/gradient-ascii-perf';
 import './gradient-ascii.css';
 
 const MAX_COLORS = 8;
@@ -48,6 +52,9 @@ export interface GradientASCIIProps extends Omit<HTMLAttributes<HTMLDivElement>,
   lightMode?: boolean;
   fontFamily?: string;
   dpr?: number;
+  maxFps?: number;
+  ambientFps?: number;
+  staticFrame?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -100,6 +107,9 @@ interface GradientASCIISettings {
   lightMode: boolean;
   fontFamily: string;
   dpr?: number;
+  maxFps: number;
+  ambientFps: number;
+  staticFrame: boolean;
 }
 
 const VERTEX = `#version 300 es
@@ -527,6 +537,9 @@ const GradientASCII = ({
   lightMode = false,
   fontFamily = DEFAULT_FONT,
   dpr,
+  maxFps = 60,
+  ambientFps = 30,
+  staticFrame = false,
   className = '',
   style,
   ...rest
@@ -559,7 +572,10 @@ const GradientASCII = ({
     intro,
     lightMode,
     fontFamily: fontFamily || DEFAULT_FONT,
-    dpr
+    dpr,
+    maxFps,
+    ambientFps,
+    staticFrame
   };
   const settingsRef = useRef<GradientASCIISettings>(settings);
   settingsRef.current = settings;
@@ -572,7 +588,8 @@ const GradientASCII = ({
       premultipliedAlpha: true,
       antialias: false,
       depth: false,
-      stencil: false
+      stencil: false,
+      powerPreference: 'low-power'
     });
     if (!container || !canvas || !gl) return undefined;
 
@@ -624,7 +641,7 @@ const GradientASCII = ({
     let paletteKey = '';
     let time = 0;
     let glyphTime = 0;
-    let introClock = settingsRef.current.intro && !reduce ? 0 : 1;
+    let introClock = settingsRef.current.intro && !reduce && !settingsRef.current.staticFrame ? 0 : 1;
     let frameSeed = 0;
     let grainClock = 0;
     let raf = 0;
@@ -697,7 +714,7 @@ const GradientASCII = ({
       gl.uniform1f(u.uCount ?? null, atlas.count);
       gl.uniform1f(u.uDensity ?? null, s.density);
       gl.uniform1f(u.uOpacity ?? null, s.glyphOpacity);
-      gl.uniform1f(u.uFlicker ?? null, reduce ? 0 : s.flicker);
+      gl.uniform1f(u.uFlicker ?? null, reduce || s.staticFrame ? 0 : s.flicker);
       gl.uniform1f(u.uDepth ?? null, s.depthOfField);
       gl.uniform1f(u.uGlyphTime ?? null, glyphTime);
       gl.uniform1f(u.uSeedValue ?? null, s.variation);
@@ -839,21 +856,35 @@ const GradientASCII = ({
         ready = true;
       }
       const s = settingsRef.current;
+      const staticOnly = reduce || s.staticFrame;
+      const cap = selectGradientAsciiFpsCap({
+        introActive: introClock < 1,
+        hasTrail: trail.length > 0,
+        hasClicks: clicks.length > 0,
+        maxFps: s.maxFps,
+        ambientFps: s.ambientFps,
+      });
+      if (shouldSkipFrameForFpsCap(now, last, cap)) {
+        const busy = !staticOnly || introClock < 1 || clicks.length > 0 || trail.length > 0;
+        if (busy) raf = requestAnimationFrame(frame);
+        else last = 0;
+        return;
+      }
       const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 1 / 60;
       last = now;
-      if (!reduce) {
+      if (!staticOnly) {
         time += dt * s.speed * 0.5;
         glyphTime += dt * Math.max(s.speed, 0.15);
       }
       if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
       grainClock += dt;
-      if (!reduce && grainClock > 1 / 24) {
+      if (!staticOnly && grainClock > 1 / 24) {
         grainClock = 0;
         frameSeed = (frameSeed + 1) % 97;
       }
       updateInput(dt);
       draw();
-      const busy = !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
+      const busy = !staticOnly || introClock < 1 || clicks.length > 0 || trail.length > 0;
       if (busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };
