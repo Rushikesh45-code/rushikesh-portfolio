@@ -1,6 +1,6 @@
 # rushikesh-portfolio
 
-An F1-racing-themed, minimalist dark personal portfolio live at <https://rushikesh-portfolio-virid.vercel.app/>. Built by a B.Tech Computer Science student as a full-stack TypeScript monorepo with static-first public rendering, MongoDB-backed content storage, and an owner-only Admin panel.
+An personal portfolio live at <https://rushikesh-portfolio-virid.vercel.app/>. Built by a B.Tech Computer Science student as a full-stack TypeScript monorepo with static-first public rendering, MongoDB-backed content storage, and an owner-only Admin panel.
 
 ## Features
 
