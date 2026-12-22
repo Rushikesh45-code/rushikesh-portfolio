@@ -13,6 +13,11 @@ export interface WeakDeviceEnv {
   hardwareConcurrency?: number;
 }
 
+export interface FrameCostGovernorOptions {
+  minSamples?: number;
+  maxMedianMs?: number;
+}
+
 /**
  * Selects the frame-rate cap for the current animation state:
  * maxFps (default 60) during intro or pointer/click interaction,
@@ -42,6 +47,39 @@ export function shouldSkipFrameForFpsCap(
     return false;
   }
   return nowMs - lastDrawnMs < 1000 / capFps - 1;
+}
+
+/**
+ * Computes the median of a numeric sample array (0 if empty).
+ */
+export function computeMedian(values: readonly number[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) {
+    return sorted[mid] ?? 0;
+  }
+  const left = sorted[mid - 1] ?? 0;
+  const right = sorted[mid] ?? 0;
+  return (left + right) / 2;
+}
+
+/**
+ * Decides whether sustained slow draw() calls (software WebGL / weak GPU)
+ * should permanently degrade the hero shader to a single static frame.
+ */
+export function shouldDegradeFromFrameCosts(
+  samples: readonly number[],
+  options?: FrameCostGovernorOptions,
+): boolean {
+  const minSamples = options?.minSamples ?? 8;
+  const maxMedianMs = options?.maxMedianMs ?? 12;
+  if (minSamples <= 0 || samples.length < minSamples) {
+    return false;
+  }
+  return computeMedian(samples) > maxMedianMs;
 }
 
 /**

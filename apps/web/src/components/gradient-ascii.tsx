@@ -4,6 +4,7 @@
 import { useEffect, useRef, type CSSProperties, type HTMLAttributes } from 'react';
 import {
   selectGradientAsciiFpsCap,
+  shouldDegradeFromFrameCosts,
   shouldSkipFrameForFpsCap,
 } from '@/lib/gradient-ascii-perf';
 import './gradient-ascii.css';
@@ -15,6 +16,9 @@ const CLICK_LIFE = 1.2;
 const TRAIL_LIFE = 0.7;
 const TRAIL_STEP = 0.015;
 const INTRO_SECONDS = 2.4;
+const GOVERNOR_WARMUP_FRAMES = 2;
+const GOVERNOR_WINDOW_SIZE = 8;
+const GOVERNOR_MAX_MEDIAN_MS = 12;
 const ATLAS_CELL_W = 60;
 const ATLAS_CELL_H = 100;
 const ATLAS_COLUMNS = 16;
@@ -649,6 +653,51 @@ const GradientASCII = ({
     let visible = true;
     let disposed = false;
     let ready = !parallel;
+    let degraded = false;
+    let drawnFrameCount = 0;
+    const drawCosts: number[] = [];
+    let pendingDrawStart = 0;
+    const governorChannel =
+      typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
+
+    const recordDrawCost = (costMs: number) => {
+      if (degraded || disposed) return;
+      const s = settingsRef.current;
+      const staticOnly = reduce || s.staticFrame;
+      if (staticOnly) return;
+      drawnFrameCount += 1;
+      if (drawnFrameCount <= GOVERNOR_WARMUP_FRAMES) return;
+      drawCosts.push(costMs);
+      if (drawCosts.length > GOVERNOR_WINDOW_SIZE) {
+        drawCosts.shift();
+      }
+      if (
+        shouldDegradeFromFrameCosts(drawCosts, {
+          minSamples: GOVERNOR_WINDOW_SIZE,
+          maxMedianMs: GOVERNOR_MAX_MEDIAN_MS,
+        })
+      ) {
+        degraded = true;
+        cancelAnimationFrame(raf);
+        raf = 0;
+        last = 0;
+        introClock = 1;
+        trail.length = 0;
+        clicks.length = 0;
+        trailData.fill(0);
+        clickData.fill(0);
+        draw();
+      }
+    };
+
+    if (governorChannel) {
+      governorChannel.port1.onmessage = () => {
+        if (!pendingDrawStart) return;
+        const costMs = performance.now() - pendingDrawStart;
+        pendingDrawStart = 0;
+        recordDrawCost(costMs);
+      };
+    }
 
     const linked = () =>
       !parallel || programs.every(item => gl.getProgramParameter(item.program, parallel.COMPLETION_STATUS_KHR));
@@ -714,7 +763,7 @@ const GradientASCII = ({
       gl.uniform1f(u.uCount ?? null, atlas.count);
       gl.uniform1f(u.uDensity ?? null, s.density);
       gl.uniform1f(u.uOpacity ?? null, s.glyphOpacity);
-      gl.uniform1f(u.uFlicker ?? null, reduce || s.staticFrame ? 0 : s.flicker);
+      gl.uniform1f(u.uFlicker ?? null, reduce || s.staticFrame || degraded ? 0 : s.flicker);
       gl.uniform1f(u.uDepth ?? null, s.depthOfField);
       gl.uniform1f(u.uGlyphTime ?? null, glyphTime);
       gl.uniform1f(u.uSeedValue ?? null, s.variation);
@@ -856,6 +905,10 @@ const GradientASCII = ({
         ready = true;
       }
       const s = settingsRef.current;
+      if (degraded) {
+        last = 0;
+        return;
+      }
       const staticOnly = reduce || s.staticFrame;
       const cap = selectGradientAsciiFpsCap({
         introActive: introClock < 1,
@@ -883,14 +936,28 @@ const GradientASCII = ({
         frameSeed = (frameSeed + 1) % 97;
       }
       updateInput(dt);
+      const drawStart = performance.now();
       draw();
-      const busy = !staticOnly || introClock < 1 || clicks.length > 0 || trail.length > 0;
+      const syncCostMs = performance.now() - drawStart;
+      if (!staticOnly) {
+        if (governorChannel) {
+          if (pendingDrawStart === 0) {
+            pendingDrawStart = drawStart;
+            governorChannel.port2.postMessage(null);
+          }
+        } else {
+          recordDrawCost(syncCostMs);
+        }
+      }
+      const busy = !degraded && (!staticOnly || introClock < 1 || clicks.length > 0 || trail.length > 0);
       if (busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };
 
     function wake() {
-      if (!raf && !disposed && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && !disposed && visible && !document.hidden && !degraded) {
+        raf = requestAnimationFrame(frame);
+      }
     }
 
     const locate = (event: PointerEvent) => {
@@ -906,7 +973,7 @@ const GradientASCII = ({
     const onPointerMove = (event: PointerEvent) => {
       locate(event);
       const s = settingsRef.current;
-      if (!pointer.inside || !s.mouseInteraction || reduce) return;
+      if (!pointer.inside || !s.mouseInteraction || reduce || degraded) return;
       const head = trail[0];
       const gap = head ? Math.hypot(pointer.x - head.x, pointer.y - head.y) : Infinity;
       if (gap < TRAIL_STEP) return;
@@ -925,7 +992,7 @@ const GradientASCII = ({
     const onPointerDown = (event: PointerEvent) => {
       locate(event);
       const s = settingsRef.current;
-      if (!pointer.inside || !s.clickEffect || reduce) return;
+      if (!pointer.inside || !s.clickEffect || reduce || degraded) return;
       clicks.unshift({ x: pointer.x, y: pointer.y, age: 0 });
       if (clicks.length > MAX_CLICKS) clicks.pop();
       wake();
@@ -955,6 +1022,12 @@ const GradientASCII = ({
     const dispose = () => {
       if (disposed) return;
       disposed = true;
+      pendingDrawStart = 0;
+      if (governorChannel) {
+        governorChannel.port1.onmessage = null;
+        governorChannel.port1.close();
+        governorChannel.port2.close();
+      }
       cancelAnimationFrame(raf);
       wakeRef.current = null;
       resizeObserver.disconnect();
