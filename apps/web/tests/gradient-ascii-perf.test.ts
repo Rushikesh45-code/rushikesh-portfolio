@@ -1,18 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
   selectGradientAsciiFpsCap,
+  shouldDegradeFast,
   shouldDegradeFromFrameCosts,
   shouldSkipFrameForFpsCap,
   shouldUseStaticHeroShader,
 } from "../src/lib/gradient-ascii-perf";
 
 describe("gradient-ascii-perf helpers", () => {
-  it("picks maxFps during intro, pointer trail, or active clicks, and ambientFps otherwise", () => {
+  it("picks maxFps during intro, pointer trail, or active clicks, and ambientFps while probing or idle", () => {
     expect(
       selectGradientAsciiFpsCap({
         introActive: true,
         hasTrail: false,
         hasClicks: false,
+        probing: true,
+        maxFps: 60,
+        ambientFps: 20,
+      }),
+    ).toBe(20);
+
+    expect(
+      selectGradientAsciiFpsCap({
+        introActive: true,
+        hasTrail: false,
+        hasClicks: false,
+        probing: false,
         maxFps: 60,
         ambientFps: 30,
       }),
@@ -87,23 +100,25 @@ describe("gradient-ascii-perf helpers", () => {
     expect(shouldUseStaticHeroShader({ hardwareConcurrency: 1 })).toBe(true);
   });
 
-  it("degrades only when full rolling window median draw cost exceeds threshold", () => {
-    // Too few samples -> false even if slow
-    expect(shouldDegradeFromFrameCosts([45, 50, 48])).toBe(false);
+  it("handles fast-path (2 consecutive >50ms) and slow-path (4-sample median >12ms) rules", () => {
+    // Too few samples -> false
+    expect(shouldDegradeFromFrameCosts([])).toBe(false);
+    expect(shouldDegradeFromFrameCosts([400])).toBe(false);
+    expect(shouldDegradeFromFrameCosts([20, 22, 19])).toBe(false);
 
-    // Fast GPU samples -> false
-    expect(
-      shouldDegradeFromFrameCosts([0.4, 0.8, 1.1, 0.6, 0.9, 1.2, 0.5, 0.7]),
-    ).toBe(false);
+    // One 400 ms spike among fast samples -> false
+    expect(shouldDegradeFromFrameCosts([3, 400, 4, 5])).toBe(false);
+    expect(shouldDegradeFast([3, 400])).toBe(false);
 
-    // Slow software-GL samples -> true
-    expect(
-      shouldDegradeFromFrameCosts([32, 41, 38, 29, 35, 44, 31, 36]),
-    ).toBe(true);
+    // Two consecutive 400 ms samples -> true immediately
+    expect(shouldDegradeFast([400, 380])).toBe(true);
+    expect(shouldDegradeFromFrameCosts([400, 380])).toBe(true);
 
-    // One slow outlier among fast samples -> false because median stays low
-    expect(
-      shouldDegradeFromFrameCosts([0.5, 0.7, 0.6, 65, 0.8, 0.9, 0.4, 0.7]),
-    ).toBe(false);
+    // Four moderate samples around 20 ms -> true by rolling median
+    expect(shouldDegradeFast([18, 22, 19, 21])).toBe(false);
+    expect(shouldDegradeFromFrameCosts([18, 22, 19, 21])).toBe(true);
+
+    // Fast GPU samples (2-6 ms) -> false
+    expect(shouldDegradeFromFrameCosts([2, 6, 4, 3])).toBe(false);
   });
 });

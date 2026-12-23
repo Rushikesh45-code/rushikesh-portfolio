@@ -16,8 +16,8 @@ const CLICK_LIFE = 1.2;
 const TRAIL_LIFE = 0.7;
 const TRAIL_STEP = 0.015;
 const INTRO_SECONDS = 2.4;
-const GOVERNOR_WARMUP_FRAMES = 2;
-const GOVERNOR_WINDOW_SIZE = 8;
+const GOVERNOR_WARMUP_FRAMES = 1;
+const GOVERNOR_WINDOW_SIZE = 4;
 const GOVERNOR_MAX_MEDIAN_MS = 12;
 const ATLAS_CELL_W = 60;
 const ATLAS_CELL_H = 100;
@@ -654,6 +654,7 @@ const GradientASCII = ({
     let disposed = false;
     let ready = !parallel;
     let degraded = false;
+    let governorSettled = false;
     let drawnFrameCount = 0;
     const drawCosts: number[] = [];
     let pendingDrawStart = 0;
@@ -678,6 +679,7 @@ const GradientASCII = ({
         })
       ) {
         degraded = true;
+        governorSettled = true;
         cancelAnimationFrame(raf);
         raf = 0;
         last = 0;
@@ -687,6 +689,10 @@ const GradientASCII = ({
         trailData.fill(0);
         clickData.fill(0);
         draw();
+        return;
+      }
+      if (drawCosts.length >= GOVERNOR_WINDOW_SIZE) {
+        governorSettled = true;
       }
     };
 
@@ -696,6 +702,9 @@ const GradientASCII = ({
         const costMs = performance.now() - pendingDrawStart;
         pendingDrawStart = 0;
         recordDrawCost(costMs);
+        if (!degraded) {
+          wake();
+        }
       };
     }
 
@@ -719,8 +728,8 @@ const GradientASCII = ({
       if (atlas) gl.deleteTexture(atlas.texture);
       atlas = buildAtlas(gl, s.characters, s.fontFamily);
       document.fonts?.load?.(`300 64px ${s.fontFamily}`, s.characters).then(
-        () => {
-          if (disposed || atlasKey !== key) return;
+        (loadedFaces) => {
+          if (disposed || atlasKey !== key || loadedFaces.length === 0) return;
           if (atlas) gl.deleteTexture(atlas.texture);
           atlas = buildAtlas(gl, s.characters, s.fontFamily);
           draw();
@@ -839,11 +848,24 @@ const GradientASCII = ({
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
+    let hasSized = false;
     const resize = () => {
       const s = settingsRef.current;
-      view.width = Math.max(1, container.clientWidth);
-      view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      const nextWidth = Math.max(1, container.clientWidth);
+      const nextHeight = Math.max(1, container.clientHeight);
+      const nextRatio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      if (
+        hasSized &&
+        nextWidth === view.width &&
+        nextHeight === view.height &&
+        nextRatio === view.ratio
+      ) {
+        return;
+      }
+      hasSized = true;
+      view.width = nextWidth;
+      view.height = nextHeight;
+      view.ratio = nextRatio;
       canvas.width = Math.max(1, Math.round(view.width * view.ratio));
       canvas.height = Math.max(1, Math.round(view.height * view.ratio));
       sizeTarget(
@@ -914,6 +936,7 @@ const GradientASCII = ({
         introActive: introClock < 1,
         hasTrail: trail.length > 0,
         hasClicks: clicks.length > 0,
+        probing: !staticOnly && !governorSettled,
         maxFps: s.maxFps,
         ambientFps: s.ambientFps,
       });
@@ -939,6 +962,8 @@ const GradientASCII = ({
       const drawStart = performance.now();
       draw();
       const syncCostMs = performance.now() - drawStart;
+      const waitingProbeSample =
+        !staticOnly && !governorSettled && Boolean(governorChannel);
       if (!staticOnly) {
         if (governorChannel) {
           if (pendingDrawStart === 0) {
@@ -949,13 +974,16 @@ const GradientASCII = ({
           recordDrawCost(syncCostMs);
         }
       }
-      const busy = !degraded && (!staticOnly || introClock < 1 || clicks.length > 0 || trail.length > 0);
+      const busy =
+        !degraded &&
+        !waitingProbeSample &&
+        (!staticOnly || introClock < 1 || clicks.length > 0 || trail.length > 0);
       if (busy) raf = requestAnimationFrame(frame);
-      else last = 0;
+      else if (!waitingProbeSample) last = 0;
     };
 
     function wake() {
-      if (!raf && !disposed && visible && !document.hidden && !degraded) {
+      if (!raf && !disposed && visible && !document.hidden && !degraded && !pendingDrawStart) {
         raf = requestAnimationFrame(frame);
       }
     }

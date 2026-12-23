@@ -2,6 +2,7 @@ export interface FpsCapState {
   introActive: boolean;
   hasTrail: boolean;
   hasClicks: boolean;
+  probing?: boolean;
   maxFps: number;
   ambientFps: number;
 }
@@ -13,15 +14,23 @@ export interface WeakDeviceEnv {
   hardwareConcurrency?: number;
 }
 
+export interface FastDegradeOptions {
+  fastMs?: number;
+  consecutive?: number;
+}
+
 export interface FrameCostGovernorOptions {
   minSamples?: number;
   maxMedianMs?: number;
+  fastMs?: number;
+  fastConsecutive?: number;
 }
 
 /**
  * Selects the frame-rate cap for the current animation state:
- * maxFps (default 60) during intro or pointer/click interaction,
- * ambientFps (default 30) during slow ambient drift, never exceeding maxFps.
+ * uses ambientFps while the frame-cost governor is still probing,
+ * maxFps (default 60) during intro or pointer/click interaction once settled,
+ * and ambientFps (default 30) during slow ambient drift, never exceeding maxFps.
  */
 export function selectGradientAsciiFpsCap(state: FpsCapState): number {
   const safeMax = state.maxFps > 0 ? state.maxFps : 60;
@@ -29,6 +38,9 @@ export function selectGradientAsciiFpsCap(state: FpsCapState): number {
     state.ambientFps > 0
       ? Math.min(state.ambientFps, safeMax)
       : Math.min(30, safeMax);
+  if (state.probing) {
+    return safeAmbient;
+  }
   return state.introActive || state.hasTrail || state.hasClicks
     ? safeMax
     : safeAmbient;
@@ -67,19 +79,50 @@ export function computeMedian(values: readonly number[]): number {
 }
 
 /**
+ * Fast degrade path: triggers immediately when consecutive trailing samples
+ * exceed fastMs (default 2 consecutive samples above 50 ms).
+ */
+export function shouldDegradeFast(
+  samples: readonly number[],
+  options?: FastDegradeOptions,
+): boolean {
+  const fastMs = options?.fastMs ?? 50;
+  const consecutive = options?.consecutive ?? 2;
+  if (consecutive <= 0 || samples.length < consecutive) {
+    return false;
+  }
+  for (let i = samples.length - consecutive; i < samples.length; i += 1) {
+    if ((samples[i] ?? 0) <= fastMs) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Decides whether sustained slow draw() calls (software WebGL / weak GPU)
- * should permanently degrade the hero shader to a single static frame.
+ * should permanently degrade the hero shader to a single static frame:
+ * either 2 consecutive samples > 50 ms (fast path) or rolling 4-sample
+ * median > 12 ms (slow path).
  */
 export function shouldDegradeFromFrameCosts(
   samples: readonly number[],
   options?: FrameCostGovernorOptions,
 ): boolean {
-  const minSamples = options?.minSamples ?? 8;
+  if (
+    shouldDegradeFast(samples, {
+      fastMs: options?.fastMs ?? 50,
+      consecutive: options?.fastConsecutive ?? 2,
+    })
+  ) {
+    return true;
+  }
+  const minSamples = options?.minSamples ?? 4;
   const maxMedianMs = options?.maxMedianMs ?? 12;
   if (minSamples <= 0 || samples.length < minSamples) {
     return false;
   }
-  return computeMedian(samples) > maxMedianMs;
+  return computeMedian(samples.slice(-minSamples)) > maxMedianMs;
 }
 
 /**
